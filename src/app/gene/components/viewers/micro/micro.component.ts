@@ -17,7 +17,9 @@ import { map, switchMap, takeUntil } from 'rxjs/operators';
 // app
 import { GCV } from '@gcv-assets/js/gcv';
 import type { MicroLayout } from '@gcv-assets/js/gcv/visualization/micro';
+import { AppConfig } from '@gcv/core/models';
 import { saveFile } from '@gcv/core/utils';
+import { nameSourceID } from '@gcv/gene/models/shims';
 import { Track, Pipeline } from '@gcv/gene/models';
 import { AlignmentMixin, ClusterMixin } from '@gcv/gene/models/mixins';
 import {
@@ -308,9 +310,14 @@ export class MicroComponent implements AfterViewInit, OnDestroy, OnInit {
       familySizes,
       tracks: clusterTracks,
     } = microShim(this.clusterID, queryTracks, tracks, genes, omittedFamilies);
+    const selected = new Set(
+      queryGenes.map((g) => nameSourceID(g.name, g.source)),
+    );
     let options = {
-      bold: bold,
-      highlight: queryGenes.map((g) => g.name),
+      bold,
+      prefix: (t) => (AppConfig.servers.length > 1 ? t.source + ' / ' : ''),
+      focusGene: (track, gene) =>
+        selected.has(nameSourceID(gene.name, track.source)),
       selectiveColoring: familySizes,
       plotClick: (e, t, i) =>
         this.emitPlotClick(e, clusterTracks[i], queryTracks),

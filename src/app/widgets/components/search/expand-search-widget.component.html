@@ -10,11 +10,19 @@
       class="form-control"
       id="query-search"
       name="query"
-      placeholder="Enter a gene name"
+      [attr.list]="organisms.length ? 'expand-search-widget-organisms' : null"
+      placeholder="Gene, genomic region, or organism"
       [(ngModel)]="model.query"
       #search="ngModel"
       #searchField
     />
+    @if (organisms.length) {
+      <datalist id="expand-search-widget-organisms">
+        @for (name of organisms; track name) {
+          <option [value]="name"></option>
+        }
+      </datalist>
+    }
     <button
       type="button"
       class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split"
@@ -28,6 +36,8 @@
       multiple
       name="sources"
       (click)="$event.stopPropagation()"
+      aria-label="Datasets to search"
+      (ngModelChange)="organismScope = ''"
       [(ngModel)]="model.sources"
     >
       @for (src of sources; track src) {
@@ -43,4 +53,10 @@
       <i class="fas fa-search"></i>
     </button>
   </div>
+  @if (organismScope) {
+    <small class="form-text" role="status"
+      >{{ organismScope }}. Enter a gene or genomic region to search these
+      datasets.</small
+    >
+  }
 </form>

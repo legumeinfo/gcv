@@ -14,6 +14,7 @@ import {
   mergeMap,
   switchMap,
   takeUntil,
+  timeout,
 } from 'rxjs/operators';
 import * as searchActions from '@gcv/search/store/actions/search.actions';
 // app
@@ -45,6 +46,7 @@ export class SearchEffects {
     return this._store.select(selectInitializeSearchInputs).pipe(
       switchMap(([query, { sources }]) => {
         const actions: searchActions.Actions[] = [];
+        if (!query) return actions;
         sources.forEach((source) => {
           const payload = { query, source };
           const action = searchActions.search(payload);
@@ -73,6 +75,7 @@ export class SearchEffects {
         }
         // search
         return this.searchService.search(query, source).pipe(
+          timeout(30000),
           takeUntil(this.actions$.pipe(ofType(searchActions.CLEAR))),
           map((result) => {
             const payload = { source, result };

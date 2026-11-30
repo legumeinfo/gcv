@@ -1,19 +1,17 @@
-// NgRx
-import { createSelectorFactory } from '@ngrx/store';
-// store
-import { State } from '@gcv/search/store/reducers/search.reducer';
+import { createSelector } from '@ngrx/store';
+import { selectSourcesParam } from '../params';
 import { selectSearchState } from './search-state.selector';
-// app
-import { memoizeArray } from '@gcv/core/utils';
 
-export const getResultGenes = createSelectorFactory(memoizeArray)(
+// The store caches replies for the current query. A source filter can change while
+// a request is in flight, so apply the URL's scope when reading the cache.
+export const selectResultGenes = createSelector(
   selectSearchState,
-  (state: State): { source: string; name: string }[] => state.genes,
+  selectSourcesParam,
+  (state, sources) => state.genes.filter((g) => sources.includes(g.source)),
 );
 
-export const getResultRegions = createSelectorFactory(memoizeArray)(
+export const selectResultRegions = createSelector(
   selectSearchState,
-  (state: State): { source: string; gene: string; neighbors: number }[] => {
-    return state.regions;
-  },
+  selectSourcesParam,
+  (state, sources) => state.regions.filter((r) => sources.includes(r.source)),
 );
