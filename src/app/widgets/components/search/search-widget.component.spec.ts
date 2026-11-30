@@ -19,11 +19,11 @@ import { AppConfig, Server } from '@gcv/core/models';
 describe('SearchWidgetComponent (DOM)', () => {
   let fixture: ComponentFixture<SearchWidgetComponent>;
   let component: SearchWidgetComponent;
-  let navigate: jest.Mock;
+  let navigateByUrl: jest.Mock;
   let routeQueryParams: any;
 
   beforeEach(async () => {
-    navigate = jest.fn();
+    navigateByUrl = jest.fn();
     routeQueryParams = of({});
 
     // AppConfig is a throw-on-reinstantiate singleton; create once, reset each run.
@@ -41,7 +41,7 @@ describe('SearchWidgetComponent (DOM)', () => {
       declarations: [AbstractSearchWidgetComponent, SearchWidgetComponent],
       providers: [
         { provide: AppConfig, useValue: appConfig },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { navigateByUrl } },
         // getter so a test can swap the params before the component initializes
         {
           provide: ActivatedRoute,
@@ -83,29 +83,10 @@ describe('SearchWidgetComponent (DOM)', () => {
       ) as HTMLButtonElement
     ).click();
 
-    expect(navigate).toHaveBeenCalledWith(['/search'], {
-      queryParams: { q: 'Glyma.09G134900', sources: 'lis' },
-    });
+    expect(navigateByUrl).toHaveBeenCalledWith(
+      '/search?q=Glyma.09G134900&sources=lis',
+    );
   }));
-
-  it('scopes an organism search to every collection declaring the alias', () => {
-    AppConfig.instance.servers = [
-      { id: 'lis', name: 'LIS', organisms: ['soybean'], search: {} },
-      { id: 'glycine', name: 'Glycine', organisms: ['Soybean'], search: {} },
-      { id: 'arachis', name: 'Arachis', organisms: ['peanut'], search: {} },
-    ] as unknown as Server[];
-    create();
-    component.model.query = ' Soybean ';
-    component.submit();
-    expect(component.model.sources).toEqual(['lis', 'glycine']);
-    expect(component.model.query).toBe('');
-    expect(navigate).not.toHaveBeenCalled();
-    component.model.query = 'shared.gene';
-    component.submit();
-    expect(navigate).toHaveBeenCalledWith(['/search'], {
-      queryParams: { q: 'shared.gene', sources: 'lis,glycine' },
-    });
-  });
 
   it('does not navigate when the query is empty', () => {
     create();
@@ -114,7 +95,7 @@ describe('SearchWidgetComponent (DOM)', () => {
         'button[type="submit"]',
       ) as HTMLButtonElement
     ).click();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('populates the query field from the ?q= route param on init', fakeAsync(() => {

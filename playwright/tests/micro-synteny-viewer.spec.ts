@@ -6,11 +6,11 @@ test.describe('micro synteny viewer', () => {
     await page.goto('/');
     await page
       .locator('#top')
-      .getByRole('textbox', { name: 'Gene, genomic region, or organism' })
+      .getByRole('textbox', { name: 'Enter a gene name' })
       .click();
     await page
       .locator('#top')
-      .getByRole('textbox', { name: 'Gene, genomic region, or organism' })
+      .getByRole('textbox', { name: 'Enter a gene name' })
       .fill('Glyma.09G134900');
     await page.locator('#top').getByRole('button', { name: 'Search' }).click();
     await page

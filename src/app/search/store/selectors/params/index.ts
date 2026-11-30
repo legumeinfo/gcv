@@ -12,7 +12,6 @@ import {
   paramParsers,
   SourceParams,
   sourceParamMembers,
-  configuredSources,
 } from '@gcv/search/models/params';
 
 export const getParams = createSelectorFactory(memoizeObject)(
@@ -21,9 +20,6 @@ export const getParams = createSelectorFactory(memoizeObject)(
     // assumes params from URL are valid (see QueryParamsGuard)
     const searchParams = pick(paramMembers, queryParams);
     const urlParams = parseParams(searchParams, paramParsers);
-    if (urlParams.sources) {
-      urlParams.sources = configuredSources(urlParams.sources);
-    }
     return Object.assign({}, initialState, urlParams);
   },
 );

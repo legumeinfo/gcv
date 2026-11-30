@@ -216,8 +216,7 @@ export class AppConfigService extends AppConfig {
     if (
       config.servers === undefined ||
       !Array.isArray(config.servers) ||
-      !config.servers.every((s) => isServer(s)) ||
-      new Set(config.servers.map((s) => s.id)).size !== config.servers.length
+      !config.servers.every((s) => isServer(s))
     ) {
       this._parseError('servers');
     }
@@ -225,7 +224,6 @@ export class AppConfigService extends AppConfig {
       const {
         id,
         name,
-        organisms,
         genes,
         chromosome,
         microSearch,
@@ -239,7 +237,6 @@ export class AppConfigService extends AppConfig {
       return {
         id,
         name,
-        organisms,
         genes,
         chromosome,
         microSearch,

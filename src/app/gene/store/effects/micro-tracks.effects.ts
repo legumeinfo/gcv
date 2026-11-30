@@ -104,8 +104,8 @@ export class MicroTracksEffects {
             return [];
           }
           // search
-          const clusterTracks = clusteredTracks.filter((t) => {
-            return t.cluster === cluster && t.source === source;
+          const clusterTracks = clusteredTracks.filter((t: ClusterMixin) => {
+            return t.cluster === cluster;
           });
           const mixin = (track: Track): Track & ClusterMixin => {
             track.source = source;

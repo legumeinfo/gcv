@@ -1,4 +1,4 @@
-import { genesBySource } from '@gcv/gene/models/shims';
+import { geneMap } from '@gcv/gene/models/shims';
 
 // takes an array of alignment segment identifiers and returns an array of
 // intervals corresponding to the non-null contiguous segments in the array.
@@ -56,10 +56,9 @@ function _greedyIntervalScheduling<T>(
 }
 
 function _tracksToData(tracks, genes, omittedFamilies) {
-  const sources = genesBySource(genes);
+  const map = geneMap(genes);
   const omittedFamilySet = new Set(omittedFamilies);
   return tracks.map((t, j) => {
-    const map = sources[t.source] ?? {};
     // assign y values based on orientation, segment, and coordinates
 
     const forwardSegments = t.segments.map((s, i) =>
@@ -130,7 +129,7 @@ function _tracksToData(tracks, genes, omittedFamilies) {
           fmax: 0,
           strand: undefined,
         };
-        if (Object.prototype.hasOwnProperty.call(map, name)) {
+        if (name in map) {
           Object.assign(gene, map[name]);
         }
         if (gene.strand != undefined) {

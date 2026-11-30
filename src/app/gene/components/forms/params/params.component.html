@@ -301,7 +301,7 @@
   </fieldset>
   <fieldset id="sources-parameters" [formGroup]="sourcesGroup">
     <legend>
-      Compare against<a
+      Sources<a
         id="sources-params-help"
         class="float-end"
         (click)="sourcesHelp = !sourcesHelp"
@@ -320,9 +320,7 @@
       </select>
       <small class="form-text text-muted">Select one or more</small>
       @if (sourcesHelp) {
-        <p class="help-block">
-          Choose datasets to compare with your query genes.
-        </p>
+        <p class="help-block">Which databases to load data from.</p>
       }
     </div>
   </fieldset>

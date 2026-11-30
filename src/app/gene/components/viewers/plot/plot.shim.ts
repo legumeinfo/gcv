@@ -1,11 +1,8 @@
 import { Gene, Plot } from '@gcv/gene/models';
 
-import { genesBySource } from '@gcv/gene/models/shims';
-
 export function plotShim(plot: Plot, genes: Gene[]) {
-  const sources = genesBySource(genes);
-  const sequenceGenes = sources[plot.sequence.source] ?? {};
-  const referenceGenes = sources[plot.reference.source] ?? {};
+  const geneMap = {};
+  genes.forEach((g) => (geneMap[g.name] = g));
   // make plot
   const shimPlot = {
     reference_name: plot.reference.name,
@@ -14,20 +11,18 @@ export function plotShim(plot: Plot, genes: Gene[]) {
   };
   // make plot genes
   const xCoordinates = plot.pairs.every(({ i, j }) => {
-    return plot.sequence.genes[j] in sequenceGenes;
+    return plot.sequence.genes[j] in geneMap;
   });
   const yCoordinates = plot.pairs.every(({ i, j }) => {
-    return plot.reference.genes[i] in referenceGenes;
+    return plot.reference.genes[i] in geneMap;
   });
   const geneToPoint = (g) => (g.fmin + g.fmax) / 2;
   plot.pairs.forEach(({ i, j }) => {
     const gene = {
       name: plot.reference.genes[i],
       family: plot.reference.families[i],
-      x: xCoordinates ? geneToPoint(sequenceGenes[plot.sequence.genes[j]]) : j,
-      y: yCoordinates
-        ? geneToPoint(referenceGenes[plot.reference.genes[i]])
-        : i,
+      x: xCoordinates ? geneToPoint(geneMap[plot.sequence.genes[j]]) : j,
+      y: yCoordinates ? geneToPoint(geneMap[plot.reference.genes[i]]) : i,
     };
     shimPlot.genes.push(gene);
   });

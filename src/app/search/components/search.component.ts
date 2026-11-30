@@ -1,18 +1,12 @@
 // Angular
 import {
   OnInit,
-  DestroyRef,
   Component,
   ChangeDetectionStrategy,
   inject,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, map } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Store } from '@ngrx/store';
-import { getFailed, getLoading } from '@gcv/search/store/selectors/search';
-import { search } from '@gcv/search/store/actions/search.actions';
-import { groupGenes } from '@gcv/search/models/group-genes';
+import { Router } from '@angular/router';
+import { Observable } from 'rxjs';
 // App
 import { AppConfig, Server } from '@gcv/core/models';
 import { SearchService } from '@gcv/search/services';
@@ -29,16 +23,11 @@ export class SearchComponent implements OnInit {
   private _router = inject(Router);
   private _searchService = inject(SearchService);
 
-  private readonly route = inject(ActivatedRoute);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly _store = inject(Store);
-  loading = this._store.select(getLoading);
-  failed = this._store.select(getFailed);
   model: any;
   sources: Server[];
 
   query: Observable<string>;
-  resultGenes: Observable<ReturnType<typeof groupGenes>>;
+  resultGenes: Observable<{ source: string; name: string }[]>;
   resultRegions: Observable<
     { source: string; gene: string; neighbors: number }[]
   >;
@@ -65,41 +54,8 @@ export class SearchComponent implements OnInit {
 
   ngOnInit() {
     this.query = this._searchService.getSearchQuery();
-    this.resultGenes = this._searchService
-      .getSearchResultGenes()
-      .pipe(map(groupGenes));
-    let previousQuery: string;
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        const query = params.get('q');
-        const ids = params.getAll('sources').flatMap((ids) => ids.split(','));
-        this.model.sources = this.sources
-          .filter((s) => !ids.length || ids.includes(s.id))
-          .map((s) => s.id);
-        if (query !== previousQuery) this.model.selectedGenes = {};
-        for (const source of Object.keys(this.model.selectedGenes)) {
-          if (!this.model.sources.includes(source))
-            delete this.model.selectedGenes[source];
-        }
-        previousQuery = query;
-      });
+    this.resultGenes = this._searchService.getSearchResultGenes();
     this.resultRegions = this._searchService.getSearchResultRegions();
-  }
-
-  changeSources(sources: string[]): void {
-    const ids = sources.length ? sources : this.sources.map((s) => s.id);
-    this._router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { sources: ids.join(',') },
-      queryParamsHandling: 'merge',
-    });
-  }
-
-  retry(source: string): void {
-    this._store.dispatch(
-      search({ query: this.route.snapshot.queryParamMap.get('q'), source }),
-    );
   }
 
   toggleGene(event, gene: string, source: string): void {

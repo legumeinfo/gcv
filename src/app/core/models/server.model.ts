@@ -22,7 +22,6 @@ export function isRequest(instance: any): instance is Request {
 export class Server {
   id: string; // unique & url friendly
   name: string;
-  organisms?: string[];
   genes: Request;
   chromosome: Request;
   microSearch: Request;
@@ -42,11 +41,6 @@ export function isServer(instance: any): instance is Server {
     typeof server.id === 'string' &&
     server.name !== undefined &&
     typeof server.name === 'string' &&
-    (server.organisms === undefined ||
-      (Array.isArray(server.organisms) &&
-        server.organisms.every((o) => typeof o === 'string'))) &&
-    server.genes !== undefined &&
-    isRequest(server.genes) &&
     server.chromosome !== undefined &&
     isRequest(server.chromosome) &&
     server.microSearch !== undefined &&

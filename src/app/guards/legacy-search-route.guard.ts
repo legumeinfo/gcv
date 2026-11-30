@@ -18,15 +18,6 @@ export class LegacySearchRouteGuard {
     let url = '/';
     const params = {};
     if ('gene' in route.params) {
-      if (!route.params.source && this._appConfig.servers.length > 1) {
-        return this._router.createUrlTree(['/search'], {
-          queryParams: {
-            ...route.queryParams,
-            q: route.params.gene,
-            sources: this._appConfig.getServerIDs().join(','),
-          },
-        });
-      }
       url += 'gene';
       const source =
         route.params.source || this._appConfig.getDefaultServer().id;

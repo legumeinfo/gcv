@@ -39,9 +39,7 @@
             multiple
             name="sources"
             (click)="$event.stopPropagation()"
-            [ngModel]="model.sources"
-            (ngModelChange)="changeSources($event)"
-            aria-label="Datasets to search"
+            [(ngModel)]="model.sources"
           >
             @for (src of sources; track src) {
               <option [value]="src.id">{{ src.name }}</option>
@@ -59,91 +57,45 @@
         </div>
       </form>
 
-      <div aria-live="polite">
-        @for (request of loading | async; track request.source) {
-          @if (model.sources.includes(request.source)) {
-            <p>Searching {{ getServerName(request.source) }}…</p>
-          }
-        }
-        @for (request of failed | async; track request.source) {
-          @if (model.sources.includes(request.source)) {
-            <p>
-              {{ getServerName(request.source) }} unavailable.
-              <button
-                type="button"
-                class="btn btn-link"
-                (click)="retry(request.source)"
-              >
-                Retry
-              </button>
-            </p>
-          }
-        }
-      </div>
       <div class="row">
         <p class="p-0">
-          {{ (resultGenes | async).length }} distinct gene
-          {{
-            (resultGenes | async).length === 1 ? 'identifier' : 'identifiers'
-          }}
+          {{ (resultGenes | async).length }} gene
+          @if ((resultGenes | async).length !== 1) {
+            s
+          }
           returned
         </p>
         <table class="table table-striped">
           <thead>
             <tr>
-              <th scope="col">Gene identifier</th>
-              <th scope="col">Dataset records</th>
+              <th scope="col">Select</th>
+              <th scope="col">Gene Name</th>
+              <th scope="col">Source</th>
             </tr>
           </thead>
           <tbody>
-            @for (gene of resultGenes | async; track gene.name) {
+            @for (gene of resultGenes | async; track gene) {
               <tr>
-                <th scope="row">
-                  @if (gene.sources.length === 1) {
-                    <a
-                      [routerLink]="[
-                        '/gene',
-                        geneSourceToRouterGeneMatrix(
-                          gene.name,
-                          gene.sources[0]
-                        ),
-                      ]"
-                      >{{ gene.name }}</a
-                    >
-                  } @else {
-                    {{ gene.name }}
-                  }
-                </th>
                 <td>
-                  @for (source of gene.sources; track source) {
-                    <div class="form-check">
-                      <input
-                        type="checkbox"
-                        class="form-check-input"
-                        [attr.aria-label]="
-                          'Select ' +
-                          gene.name +
-                          ' from ' +
-                          getServerName(source)
-                        "
-                        [checked]="
-                          model.selectedGenes[source]?.has(gene.name) || false
-                        "
-                        (change)="toggleGene($event, gene.name, source)"
-                      />
-                      <a
-                        [routerLink]="[
-                          '/gene',
-                          geneSourceToRouterGeneMatrix(gene.name, source),
-                        ]"
-                        [attr.aria-label]="
-                          'Open ' + gene.name + ' from ' + getServerName(source)
-                        "
-                        >{{ getServerName(source) }}</a
-                      >
-                    </div>
-                  }
+                  <div class="form-check">
+                    <input
+                      type="checkbox"
+                      class="form-check-input"
+                      (change)="toggleGene($event, gene.name, gene.source)"
+                    />
+                  </div>
                 </td>
+                <td>
+                  <a
+                    [routerLink]="[
+                      '/gene',
+                      geneSourceToRouterGeneMatrix(gene.name, gene.source),
+                    ]"
+                    [queryParams]="{}"
+                    >{{ gene.name }}</a
+                  >
+                </td>
+                <td>{{ getServerName(gene.source) }}</td>
               </tr>
             }
           </tbody>

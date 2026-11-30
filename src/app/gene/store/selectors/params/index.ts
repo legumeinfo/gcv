@@ -34,7 +34,6 @@ import {
   queryParamMembers,
   SourceParams,
   sourceParamMembers,
-  configuredSources,
 } from '@gcv/gene/models/params';
 
 export const getParams = createSelectorFactory(memoizeObject)(
@@ -43,9 +42,6 @@ export const getParams = createSelectorFactory(memoizeObject)(
     // assumes params from URL are valid (see QueryParamsGuard)
     const geneParams = pick(paramMembers, queryParams);
     const urlParams = parseParams(geneParams, paramParsers);
-    if (urlParams.sources) {
-      urlParams.sources = configuredSources(urlParams.sources);
-    }
     return Object.assign({}, initialState, urlParams);
   },
 );

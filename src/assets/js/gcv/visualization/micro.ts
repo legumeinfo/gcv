@@ -286,7 +286,6 @@ export class Micro extends Visualizer {
       .attr('data-micro-track', i.toString())
       .attr('data-extent', this.intervals[i].join(':'))
       .attr('data-chromosome', t.chromosome_name)
-      .attr('data-source', t.source)
       .attr('data-organism', t.genus + ' ' + t.species);
     const neighbors = [];
     const railHeight = (n) => Math.abs(obj.y(n.a.y) - obj.y(n.b.y));
@@ -356,10 +355,7 @@ export class Micro extends Visualizer {
       )
       .attr('class', (g) => {
         let c = 'point';
-        if (
-          obj.options.focusGene?.(t, g) ||
-          obj.options.highlight.includes(g.name)
-        ) {
+        if (obj.options.highlight.indexOf(g.name) !== -1) {
           c += ' focus';
         }
         if (g.family === '') {

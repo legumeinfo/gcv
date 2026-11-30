@@ -64,12 +64,12 @@ export class SearchService extends HttpService {
   }
 
   getSearchResultGenes(): Observable<{ source: string; name: string }[]> {
-    return this._store.select(fromSearch.selectResultGenes);
+    return this._store.select(fromSearch.getResultGenes);
   }
 
   getSearchResultRegions(): Observable<
     { source: string; gene: string; neighbors: number }[]
   > {
-    return this._store.select(fromSearch.selectResultRegions);
+    return this._store.select(fromSearch.getResultRegions);
   }
 }

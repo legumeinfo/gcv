@@ -1,12 +1,9 @@
 import { Gene } from '@gcv/gene/models';
 
-export type GeneMap = { [name: string]: Gene };
+export type GeneMap = { [key: string]: Gene };
 
-export function genesBySource(genes: Gene[]): Record<string, GeneMap> {
-  const sources = Object.create(null);
-  for (const gene of genes) {
-    const records = (sources[gene.source] ??= Object.create(null));
-    records[gene.name] = gene;
-  }
-  return sources;
+export function geneMap(genes: Gene[]): GeneMap {
+  const map: GeneMap = {};
+  genes.forEach((g) => (map[g.name] = g));
+  return map;
 }

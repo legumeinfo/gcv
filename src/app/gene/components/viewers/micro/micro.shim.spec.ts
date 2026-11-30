@@ -25,22 +25,6 @@ describe('microShim', () => {
     track('Gm04', 1),
   ];
 
-  it('uses the owning dataset for identically named tracks and genes', () => {
-    const lis = track('Gm01', 0);
-    const glycine = { ...lis, source: 'glycine' };
-    const genes = [glycine, lis].map((t, i) => ({
-      name: t.genes[0],
-      source: t.source,
-      fmin: i + 1,
-      fmax: i + 2,
-    }));
-    const { data } = microShim(0, [], [lis, glycine], genes, []);
-    expect(data.map((t) => [t.source, t.genes[0].fmin])).toEqual([
-      ['lis', 2],
-      ['glycine', 1],
-    ]);
-  });
-
   // The viewer reports a clicked track by its index in data; the gene view
   // opens that track's details and dot plots, so the index must name the
   // drawn track in every cluster, not only the first.
