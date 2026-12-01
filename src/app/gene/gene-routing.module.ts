@@ -17,20 +17,19 @@ import {
   paramParsers,
   paramValidators,
 } from '@gcv/gene/models/params';
-import * as fromParams from '@gcv/gene/store/selectors/params';
+import { initialState } from '@gcv/gene/store/reducers/params.reducer';
 
 export const routes: Routes = [
   {
     canActivate: [QueryParamsGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     path: '',
     component: GeneComponent,
     data: {
       paramMembers: [...paramMembers, ...figureParamMembers],
       paramParsers: { ...paramParsers, ...figureParamParsers },
       paramValidators: { ...paramValidators, ...figureParamValidators },
-      // fills only missing or invalid analysis parameters, so fig stays out
-      // of the URL while no figure is open
-      paramsSelector: fromParams.getParams,
+      defaults: initialState,
     },
   },
   {

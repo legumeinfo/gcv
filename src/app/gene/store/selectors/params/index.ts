@@ -1,7 +1,10 @@
 // NgRx
 import { createSelector, createSelectorFactory } from '@ngrx/store';
 // store
-import { selectQueryParams } from '@gcv/store/selectors/router';
+import {
+  selectQueryParams,
+  selectRouteParams,
+} from '@gcv/store/selectors/router';
 import {
   figureInitialState,
   initialState,
@@ -36,13 +39,25 @@ import {
   sourceParamMembers,
 } from '@gcv/gene/models/params';
 
+import {
+  comparisonSources,
+  configuredSources,
+} from '@gcv/core/models/params/source.model';
+import { AppConfig } from '@gcv/core/models';
+
 export const getParams = createSelectorFactory(memoizeObject)(
   selectQueryParams,
-  (queryParams): Params => {
+  selectRouteParams,
+  (queryParams, matrix = {}): Params => {
     // assumes params from URL are valid (see QueryParamsGuard)
     const geneParams = pick(paramMembers, queryParams);
     const urlParams = parseParams(geneParams, paramParsers);
-    return Object.assign({}, initialState, urlParams);
+    const references = AppConfig.getServerIDs().filter((id) => id in matrix);
+    const sources = comparisonSources(
+      references,
+      urlParams.sources ? configuredSources(urlParams.sources) : undefined,
+    );
+    return { ...initialState, ...urlParams, sources };
   },
 );
 

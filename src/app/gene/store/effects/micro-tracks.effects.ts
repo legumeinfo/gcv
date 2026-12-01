@@ -1,3 +1,4 @@
+import { comparisonSources } from '@gcv/core/models/params/source.model';
 // Angular
 import { Injectable, inject } from '@angular/core';
 // store
@@ -68,7 +69,10 @@ export class MicroTracksEffects {
       switchMap(([{ consensuses, tracks }, sources, params]) => {
         const actions: microTracksActions.Actions[] = [];
         consensuses.forEach((families, cluster) => {
-          sources.forEach((source) => {
+          const references = tracks
+            .filter((t) => t.cluster === cluster)
+            .map((t) => t.source);
+          comparisonSources(references, sources).forEach((source) => {
             const payload = { cluster, families, source, params };
             const action = microTracksActions.search(payload);
             actions.push(action);
@@ -104,8 +108,8 @@ export class MicroTracksEffects {
             return [];
           }
           // search
-          const clusterTracks = clusteredTracks.filter((t: ClusterMixin) => {
-            return t.cluster === cluster;
+          const clusterTracks = clusteredTracks.filter((t) => {
+            return t.cluster === cluster && t.source === source;
           });
           const mixin = (track: Track): Track & ClusterMixin => {
             track.source = source;

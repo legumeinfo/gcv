@@ -1,7 +1,7 @@
 // Angular
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, throwError } from 'rxjs';
+import { Observable, from, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 // store
 import { Store } from '@ngrx/store';
@@ -100,7 +100,8 @@ export class GeneService extends HttpService {
 
   // fetches source specific details for the given gene
   getGeneDetails(gene: string, source: string): Observable<any> {
-    const request = this._appConfig.getServerRequest(source, 'geneLinks');
+    const request = this._appConfig.getServer(source)?.geneLinks;
+    if (!request) return of([]);
     const makeUrl = (url: string) => this.geneToGeneLinksURL(request.url, gene);
     return this._makeHttpRequest<any>(request, {}, makeUrl);
   }

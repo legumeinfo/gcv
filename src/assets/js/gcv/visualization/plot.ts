@@ -146,6 +146,7 @@ export class Plot {
       eventBus.publish({
         type,
         targets: {
+          source: gene.source,
           genes: [gene.name],
           family: gene.family,
         },
@@ -200,6 +201,7 @@ export class Plot {
       .append('g')
       .attr('class', 'gene')
       .attr('data-gene', (g) => g.name)
+      .attr('data-source', (g) => g.source)
       .attr('data-family', (g) => g.family)
       .style('cursor', 'pointer')
       .on('mouseover', (event, g) => {
@@ -318,7 +320,13 @@ export class Plot {
     let selection;
     if (Object.prototype.hasOwnProperty.call(event.targets, 'genes')) {
       const selectors = event.targets.genes.map(
-        (g) => "[data-gene='" + g + "']",
+        (g) =>
+          "[data-gene='" +
+          CSS.escape(g) +
+          "']" +
+          (event.targets.source
+            ? "[data-source='" + CSS.escape(event.targets.source) + "']"
+            : ''),
       );
       const selector = selectors.join(',');
       selection = this.viewer.selectAll(selector);

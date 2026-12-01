@@ -80,11 +80,14 @@ export const selectSearchTrackAlignmentInputs = createSelector(
 );
 
 // parameter groups
-export const selectQueryAndSourceParams = createSelector(
-  fromParams.getQueryParams,
-  fromParams.getSourceParams,
-  (queryParams, sourceParams) => [queryParams, sourceParams] as const,
-);
+export const selectClusterSearchInputs = (cluster: number) =>
+  createSelector(
+    fromParams.getQueryParams,
+    fromParams.getSourceParams,
+    fromMicroTracks.getSelectedMicroTracksForCluster(cluster),
+    (queryParams, sourceParams, tracks) =>
+      [queryParams, sourceParams, tracks] as const,
+  );
 
 export const selectQuerySourceAlignmentParams = createSelector(
   fromParams.getQueryParams,

@@ -45,6 +45,8 @@ describe('familiesReport', () => {
       tracks: 2,
       maxCopiesPerTrack: 3,
       tandemArrays: 1,
+      recordsBySource: { lis: 4 },
+      distinctAnnotatedLoci: null,
       bySpecies: { 'Glycine max': 1, 'Glycine vulgaris': 3 },
       onQueryTrack: true,
       color: '#7A2719',

@@ -925,7 +925,15 @@ export class FigureComponent implements AfterViewInit, OnDestroy {
           new Set(query.tracks.map((t) => t.cluster)),
         ).map((c) => ({
           cluster: c,
-          gene: query.tracks.find((t) => t.cluster === c).genes[0],
+          gene: (() => {
+            const t = query.tracks.find((t) => t.cluster === c);
+            const name = t.genes[0];
+            return query.tracks.some(
+              (o) => o.cluster !== c && o.genes.includes(name),
+            )
+              ? t.source + '@' + name
+              : name;
+          })(),
         }));
         const drawnFor = serializeFigureSpec(this.spec);
         if (this.clusterID === null) {

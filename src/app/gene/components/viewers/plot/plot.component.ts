@@ -158,7 +158,7 @@ export class PlotComponent implements AfterViewInit, OnDestroy, OnInit {
   }
 
   private _preDraw(plot: Plot, genes: Gene[]): void {
-    const source = plot.sequence.source;
+    const source = plot.reference.source;
     const data = plotShim(plot, genes);
     let options = {
       plotClick: () => this.emitPlotClick(plot),

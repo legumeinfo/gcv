@@ -1,5 +1,9 @@
 import { AppConfig, OrganismPlaceholders } from '@gcv/core/models';
-import { geneMap, macroBlocks, trackToInterval } from '@gcv/gene/models/shims';
+import {
+  genesBySource,
+  macroBlocks,
+  trackToInterval,
+} from '@gcv/gene/models/shims';
 
 function chromosomeID(track) {
   return track.chromosome;
@@ -11,7 +15,7 @@ function organismID(track) {
 
 // convert pairwise block and gene data into a visualization friendly format
 export function macroShim(chromosome, query, tracks, pairwiseBlocks, genes) {
-  const genesMap = geneMap(genes);
+  const genesMap = genesBySource(genes)[chromosome.source] ?? {};
   // generate data
   const format = AppConfig.macroLegend.format;
   const idFunction = format.includes(OrganismPlaceholders.Chromosome)

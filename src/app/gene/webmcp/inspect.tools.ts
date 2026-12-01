@@ -1,8 +1,10 @@
+import { geneSourceInView } from './lookup';
 // WebMCP tools that read genes, gene families and dot plots of the gene view.
 import { inject } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 // store
 import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
+import { selectGeneState } from '@gcv/gene/store/selectors/gene';
 import * as fromFamily from '@gcv/gene/store/selectors/family';
 import * as fromPlots from '@gcv/gene/store/selectors/plots';
 // app
@@ -108,7 +110,7 @@ const getGeneDetails = defineGcvWebMcpTool({
       const holders = candidates.filter((t) => t.genes.includes(name));
       const servers = appConfig.servers.filter((s) => s.genes !== undefined);
       if (holders.length > 0) {
-        geneSource = holders[0].source;
+        geneSource = geneSourceInView(name, holders);
       } else if (servers.length === 1) {
         geneSource = servers[0].id;
       } else {
@@ -171,7 +173,7 @@ const getFamilySummary = defineGcvWebMcpTool({
   name: 'get_family_summary',
   title: 'Get gene family summary',
   description:
-    "Summarizes the gene families in the micro-synteny view. For each family with two or more genes in the view: its gene count, how many tracks hold it and the most copies on one track, how many tandem arrays (adjacent copies on a track) it forms, genes per species, whether a query track holds it, and its color in the viewers. Also lists the singleton families (one gene in the view) and counts the orphans (genes without a family). Copy number differences across species and tandem arrays point to gene family expansion or loss; compare per-species counts against the species' track counts. With 'family', lists that family's genes on every track instead.",
+    "Summarizes the gene families in the micro-synteny view. For each family with two or more genes in the view: its gene count, how many tracks hold it and the most copies on one track, how many tandem arrays (adjacent copies on a track) it forms, genes per species, whether a query track holds it, and its color in the viewers. Also lists the singleton families (one gene in the view) and counts the orphans (genes without a family). Gene and species counts include each source record once. recordsBySource gives the breakdown. distinctAnnotatedLoci counts fully qualified genes with matching species, chromosome, coordinates and strand across sources, and is null when annotations are incomplete. With 'family', lists that family's genes on every track instead.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -213,7 +215,14 @@ const getFamilySummary = defineGcvWebMcpTool({
       sizes.get(f) > 1 && colors.domain().includes(f)
         ? (colors(f) as string)
         : null;
-    const report = familiesReport(tracks, queryTracks, { omitted, color });
+    const { entities } = await firstValueFrom(
+      context.store.select(selectGeneState),
+    );
+    const report = familiesReport(tracks, queryTracks, {
+      omitted,
+      color,
+      records: entities,
+    });
     if (family !== undefined) {
       const members = familyMembers(tracks, queryTracks, family);
       if (members.tracks.length === 0) {

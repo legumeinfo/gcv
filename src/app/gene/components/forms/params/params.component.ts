@@ -12,6 +12,9 @@ import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 // app
+import { Store } from '@ngrx/store';
+import { selectRouteParams } from '@gcv/store/selectors/router';
+import { comparisonSources } from '@gcv/core/models/params/source.model';
 import { AppConfig, Server } from '@gcv/core/models';
 import { formControlConfigFactory } from '@gcv/core/models/params';
 import { ALIGNMENT_ALGORITHMS } from '@gcv/gene/algorithms';
@@ -76,9 +79,19 @@ export class ParamsComponent implements OnDestroy, OnInit {
   constructor() {
     const _appConfig = this._appConfig;
 
-    this.sources = _appConfig.servers.filter((s) =>
-      Object.prototype.hasOwnProperty.call(s, 'microSearch'),
-    );
+    inject(Store)
+      .select(selectRouteParams)
+      .pipe(takeUntil(this._destroy))
+      .subscribe((matrix) => {
+        const ids = comparisonSources(
+          Object.keys(matrix).filter((id) =>
+            _appConfig.getServerIDs().includes(id),
+          ),
+        );
+        this.sources = _appConfig.servers.filter(
+          (s) => s.microSearch && ids.includes(s.id),
+        );
+      });
     // initialize form groups
     this.blockGroup = this._initializeGroup(
       blockParamMembers,

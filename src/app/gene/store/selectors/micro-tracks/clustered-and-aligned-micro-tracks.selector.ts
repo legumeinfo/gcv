@@ -1,3 +1,4 @@
+import { familyBase } from '@gcv/core/models/params/source.model';
 // NgRx
 import { createSelector, createSelectorFactory } from '@ngrx/store';
 // store
@@ -52,11 +53,14 @@ export const getClusteredSelectedMicroTracks = createSelectorFactory(
       const d2 = GCV.metrics.levenshtein(f1, f3);
       return Math.min(d1, d2);
     };
-    const clusters = clustering.hcluster(
-      tracks,
-      metric,
-      params.linkage,
-      params.cthreshold,
+    const groups = new Map<string | undefined, Track[]>();
+    for (const track of tracks) {
+      const base = familyBase(track.source);
+      if (!groups.has(base)) groups.set(base, []);
+      groups.get(base).push(track);
+    }
+    const clusters = Array.from(groups.values()).flatMap((group) =>
+      clustering.hcluster(group, metric, params.linkage, params.cthreshold),
     );
     const recurrence = (cluster) => {
       const elements = [];

@@ -120,6 +120,7 @@ const describeGcv = defineGcvWebMcpTool({
         return {
           id: s.id,
           name: s.name,
+          familyBase: s.familyBase,
           description,
           website,
           supports: {
@@ -210,7 +211,7 @@ const showGeneContexts = defineGcvWebMcpTool({
   name: 'show_gene_contexts',
   title: 'Show gene contexts',
   description:
-    "Opens the gene view on query genes, or on the genes of a genomic region, and waits for GCV to load them, cluster their neighborhoods, search every source for similar neighborhoods and align the results. Returns the view's status and its shareable URL, ready for the gene view tools. Analysis parameters already in the URL are kept.",
+    "Opens the gene view on query genes, or on the genes of a genomic region, and waits for GCV to load them, cluster their neighborhoods, search sources sharing each query’s gene family base for similar neighborhoods and align the results. Returns the view's status and its shareable URL, ready for the gene view tools. Analysis parameters already in the URL are kept.",
   inputSchema: {
     type: 'object',
     properties: {

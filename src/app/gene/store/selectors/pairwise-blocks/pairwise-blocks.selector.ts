@@ -1,3 +1,5 @@
+import { BlockTarget } from '@gcv/gene/models/shims';
+import { comparisonSources } from '@gcv/core/models/params/source.model';
 // NgRx
 import { createSelector, createSelectorFactory } from '@ngrx/store';
 // store
@@ -31,7 +33,7 @@ export const getPairwiseBlocksForTracks = (
       const chromosomeIDs = new Set(
         arrayFlatten(
           tracks.map((t) => {
-            return sources.map((s) => {
+            return comparisonSources([t.source], sources).map((s) => {
               return pairwiseBlocksID(t.source, t.name, s);
             });
           }),
@@ -74,7 +76,7 @@ export const getFilteredAndOrderedPairwiseBlocksForTracks = (
 export const selectFilteredPairwiseBlocksForTracksAndTargets = (
   tracks: Track[],
   sources: string[],
-  targets: string[],
+  targets: BlockTarget[],
 ) =>
   createSelector(
     getFilteredAndOrderedPairwiseBlocksForTracks(tracks, sources),
@@ -82,7 +84,12 @@ export const selectFilteredPairwiseBlocksForTracksAndTargets = (
       if (targets.length === 0) {
         return blocks;
       }
-      const targetSet = new Set(targets);
-      return blocks.filter((b) => targetSet.has(b.chromosome));
+      return blocks.filter((b) =>
+        targets.some((t) =>
+          typeof t === 'string'
+            ? t === b.chromosome
+            : t.name === b.chromosome && t.source === b.chromosomeSource,
+        ),
+      );
     },
   );

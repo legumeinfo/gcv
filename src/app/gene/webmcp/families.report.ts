@@ -3,7 +3,8 @@
 // A track's genes are in chromosome order, so adjacent members of a family
 // on one track form a tandem array. A track aligned several times counts
 // once.
-import { trackID } from '@gcv/gene/models';
+import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
+import { Gene, trackID } from '@gcv/gene/models';
 import { AlignedTrack } from '@gcv/gene/alignment';
 
 export type FamilyReport = {
@@ -15,6 +16,8 @@ export type FamilyReport = {
   tandemArrays: number;
   // genes per species, 'Genus species'
   bySpecies: Record<string, number>;
+  recordsBySource: Record<string, number>;
+  distinctAnnotatedLoci: number | null;
   onQueryTrack: boolean;
   // the color the viewers draw the family in; null when they draw it white,
   // as they do a family with one gene in the view
@@ -79,7 +82,11 @@ function runs(track: AlignedTrack, family: string): number[] {
 export function familiesReport(
   tracks: AlignedTrack[],
   queryTracks: AlignedTrack[],
-  options: { omitted: string[]; color: (family: string) => string | null },
+  options: {
+    omitted: string[];
+    color: (family: string) => string | null;
+    records?: Record<string, Gene>;
+  },
 ): FamiliesReport {
   const unique = uniqueTracks(tracks);
   const queryIDs = new Set(queryTracks.map((t) => trackID(t)));
@@ -101,16 +108,50 @@ export function familiesReport(
     const copies = familyTracks.map(
       (t) => t.families.filter((f) => f === family).length,
     );
-    const genes = copies.reduce((a, b) => a + b, 0);
+    const seen = new Set<string>();
+    const loci = new Set<string>();
+    let fullyLocated = true;
+    const bySpecies: Record<string, number> = {};
+    const recordsBySource: Record<string, number> = {};
+    for (const t of familyTracks) {
+      t.genes.forEach((name, i) => {
+        if (t.families[i] !== family) return;
+        const id = geneID(name, t.source);
+        if (seen.has(id)) return;
+        seen.add(id);
+        const species = speciesName(t);
+        bySpecies[species] = (bySpecies[species] ?? 0) + 1;
+        recordsBySource[t.source] = (recordsBySource[t.source] ?? 0) + 1;
+        const g = options.records?.[id];
+        // LIS fully qualified names carry assembly and annotation identity.
+        if (
+          !g ||
+          !/^[^.]+\.[^.]+\.gnm[^.]+\.ann[^.]+\./.test(name) ||
+          !Number.isFinite(g.fmin) ||
+          !Number.isFinite(g.fmax) ||
+          !Number.isFinite(g.strand) ||
+          g.chromosome !== t.name
+        ) {
+          fullyLocated = false;
+        } else {
+          loci.add(
+            JSON.stringify([
+              species,
+              g.chromosome,
+              name,
+              g.fmin,
+              g.fmax,
+              g.strand,
+            ]),
+          );
+        }
+      });
+    }
+    const genes = seen.size;
     if (genes === 1) {
       singletons.push(family);
       return;
     }
-    const bySpecies: Record<string, number> = {};
-    familyTracks.forEach((t, i) => {
-      const species = speciesName(t);
-      bySpecies[species] = (bySpecies[species] ?? 0) + copies[i];
-    });
     familyReports.push({
       family,
       genes,
@@ -120,6 +161,8 @@ export function familiesReport(
         .flatMap((t) => runs(t, family))
         .filter((l) => l > 1).length,
       bySpecies,
+      recordsBySource,
+      distinctAnnotatedLoci: fullyLocated ? loci.size : null,
       onQueryTrack: familyTracks.some((t) => queryIDs.has(trackID(t))),
       color: options.color(family),
       deemphasized: omitted.has(family),

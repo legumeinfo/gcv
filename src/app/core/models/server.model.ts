@@ -22,6 +22,7 @@ export function isRequest(instance: any): instance is Request {
 export class Server {
   id: string; // unique & url friendly
   name: string;
+  familyBase?: string;
   genes: Request;
   chromosome: Request;
   microSearch: Request;
@@ -41,6 +42,9 @@ export function isServer(instance: any): instance is Server {
     typeof server.id === 'string' &&
     server.name !== undefined &&
     typeof server.name === 'string' &&
+    (server.familyBase === undefined ||
+      (typeof server.familyBase === 'string' &&
+        server.familyBase.length > 0)) &&
     server.chromosome !== undefined &&
     isRequest(server.chromosome) &&
     server.microSearch !== undefined &&

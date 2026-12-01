@@ -7,6 +7,22 @@
         </p>
       </div>
 
+      @if (unavailable.length) {
+        <p role="status">Unavailable sources: {{ unavailable.join(', ') }}</p>
+      }
+      @if (failed | async; as failures) {
+        @if (failures.length) {
+          <p role="status">
+            Search incomplete. Failed sources: {{ failures.join(', ') }}
+          </p>
+        }
+      }
+      @if (comparisonGroups.length > 1) {
+        <p role="status">
+          Selected genes will be compared separately within
+          {{ comparisonGroups.join(', ') }}.
+        </p>
+      }
       <form class="row mb-3" (ngSubmit)="viewGenes()" #viewForm="ngForm">
         <div class="col-auto flex-grow-1">
           <div class="row">
@@ -42,7 +58,9 @@
             [(ngModel)]="model.sources"
           >
             @for (src of sources; track src) {
-              <option [value]="src.id">{{ src.name }}</option>
+              <option [value]="src.id" [disabled]="!eligibleSource(src.id)">
+                {{ src.name }}
+              </option>
             }
           </select>
         </div>
@@ -81,6 +99,10 @@
                     <input
                       type="checkbox"
                       class="form-check-input"
+                      [checked]="
+                        model.selectedGenes[gene.source]?.has(gene.name) ||
+                        false
+                      "
                       (change)="toggleGene($event, gene.name, gene.source)"
                     />
                   </div>

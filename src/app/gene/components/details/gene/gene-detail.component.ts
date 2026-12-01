@@ -26,7 +26,7 @@ import { GeneService, RegionService } from '@gcv/gene/services';
           >Search for similar contexts</a
         >
       </p>
-      @if (familyTreeLink !== undefined) {
+      @if (familyTreeLink) {
         <p>
           Family: <a href="{{ familyTreeLink }}">{{ family }}</a>
         </p>
@@ -57,19 +57,12 @@ export class GeneDetailComponent implements OnDestroy, OnInit {
   @Input() family: string;
   @Input() source: string;
 
-  private _serverIDs: string[];
   private _destroy: Subject<boolean> = new Subject();
 
   geneLinks: any[] = [];
   regionLinks: any[] = [];
   singleGeneMatrix = {};
   familyTreeLink: string = '';
-
-  constructor() {
-    const _appConfig = this._appConfig;
-
-    this._serverIDs = _appConfig.getServerIDs();
-  }
 
   // Angular hooks
 
@@ -83,8 +76,9 @@ export class GeneDetailComponent implements OnDestroy, OnInit {
 
     // set the tree link
     if (server !== undefined) {
-      if (Object.prototype.hasOwnProperty.call(server, 'familyTreeLink')) {
-        this.familyTreeLink = server.familyTreeLink.url + this.family;
+      if (server?.familyTreeLink) {
+        this.familyTreeLink =
+          server.familyTreeLink.url + encodeURIComponent(this.family);
       }
       this.singleGeneMatrix[this.source] = this.gene;
     }

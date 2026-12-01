@@ -64,18 +64,11 @@ export class TrackDetailComponent implements OnDestroy, OnInit {
 
   @Input() track: Track;
 
-  private _serverIDs: string[];
   private _destroy: Subject<boolean> = new Subject();
 
   focus: string;
   familyTreeLink: string = '';
   regionLinks: any[] = [];
-
-  constructor() {
-    const _appConfig = this._appConfig;
-
-    this._serverIDs = _appConfig.getServerIDs();
-  }
 
   // Angular hooks
 
@@ -90,10 +83,7 @@ export class TrackDetailComponent implements OnDestroy, OnInit {
     const server = this._appConfig.getServer(this.track.source);
 
     // set the tree link
-    if (
-      server !== undefined &&
-      Object.prototype.hasOwnProperty.call(server, 'familyTreeLink')
-    ) {
+    if (server?.familyTreeLink) {
       this.familyTreeLink = server.familyTreeLink.url;
     }
 

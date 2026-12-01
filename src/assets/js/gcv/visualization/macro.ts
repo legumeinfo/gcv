@@ -39,14 +39,21 @@ export class Macro extends Visualizer {
    */
   protected eventHandler(event) {
     // select the relevant elements in the viewer
+    const sourceSelector = (record) =>
+      record.source ? "[data-source='" + CSS.escape(record.source) + "']" : '';
     let selection;
     if (Object.prototype.hasOwnProperty.call(event.targets, 'block')) {
       const block = event.targets.block;
-      if (block.reference.chromosome === this.data.chromosome) {
+      if (
+        block.reference.chromosome === this.data.chromosome &&
+        (!block.reference.source || block.reference.source === this.data.source)
+      ) {
         const selector =
           "[data-chromosome='" +
           block.source.chromosome +
-          "'] " +
+          "']" +
+          sourceSelector(block.source) +
+          ' ' +
           "[data-locus='" +
           block.source.locus.join(':') +
           "']" +
@@ -57,11 +64,16 @@ export class Macro extends Visualizer {
           block.orientation +
           "']";
         selection = this.viewer.selectAll(selector);
-      } else if (block.source.chromosome === this.data.chromosome) {
+      } else if (
+        block.source.chromosome === this.data.chromosome &&
+        (!block.source.source || block.source.source === this.data.source)
+      ) {
         const selector =
           "[data-chromosome='" +
           block.reference.chromosome +
-          "'] " +
+          "']" +
+          sourceSelector(block.reference) +
+          ' ' +
           "[data-locus='" +
           block.reference.locus.join(':') +
           "']" +
@@ -76,7 +88,11 @@ export class Macro extends Visualizer {
     } else if (
       Object.prototype.hasOwnProperty.call(event.targets, 'chromosome')
     ) {
-      const selector = "[data-chromosome='" + event.targets.chromosome + "']";
+      const selector =
+        "[data-chromosome='" +
+        event.targets.chromosome +
+        "']" +
+        sourceSelector(event.targets);
       selection = this.viewer.selectAll(selector);
     } else if (
       Object.prototype.hasOwnProperty.call(event.targets, 'organism')
@@ -375,6 +391,7 @@ export class Macro extends Visualizer {
       .append('g')
       .attr('data-macro-track', i.toString())
       .attr('data-chromosome', datum.chromosome)
+      .attr('data-source', datum.source)
       .attr('data-organism', datum.genus + ' ' + datum.species);
     track.offset = 0;
     // create the track"s blocks
@@ -387,10 +404,12 @@ export class Macro extends Visualizer {
             block: {
               source: {
                 chromosome: datum.chromosome,
+                source: datum.source,
                 locus: [block.start, block.stop],
               },
               reference: {
                 chromosome: obj.data.chromosome,
+                source: obj.data.source,
                 locus: [block.query_start, block.query_stop],
               },
               orientation: block.orientation,
@@ -524,6 +543,7 @@ export class Macro extends Visualizer {
           type,
           targets: {
             chromosome: track.chromosome,
+            source: track.source,
             organism: track.genus + ' ' + track.species,
           },
         });
@@ -541,6 +561,7 @@ export class Macro extends Visualizer {
       })
       .attr('data-macro-track', (y, i) => i.toString())
       .attr('data-chromosome', (y, i) => this.data.tracks[i].chromosome)
+      .attr('data-source', (y, i) => this.data.tracks[i].source)
       .attr(
         'data-organism',
         (y, i) => this.data.tracks[i].genus + ' ' + this.data.tracks[i].species,

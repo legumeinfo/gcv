@@ -1,11 +1,18 @@
+import {
+  comparisonSources,
+  sourceOverride,
+  sourceParamParsers,
+} from '@gcv/core/models/params/source.model';
 // Angular
 import {
+  DestroyRef,
   OnInit,
   Component,
   ChangeDetectionStrategy,
   inject,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 // App
 import { AppConfig, Server } from '@gcv/core/models';
@@ -20,8 +27,13 @@ import { SearchService } from '@gcv/search/services';
 })
 export class SearchComponent implements OnInit {
   private _appConfig = inject(AppConfig);
+  private destroyRef = inject(DestroyRef);
+  private route = inject(ActivatedRoute);
+  unavailable: string[] = [];
   private _router = inject(Router);
   private _searchService = inject(SearchService);
+
+  failed = this._searchService.getFailedSources();
 
   model: any;
   sources: Server[];
@@ -53,8 +65,30 @@ export class SearchComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const requested = sourceParamParsers.sources(params.getAll('sources'));
+        this.unavailable = requested.filter(
+          (id) => !this._appConfig.getServerIDs().includes(id),
+        );
+      });
     this.query = this._searchService.getSearchQuery();
     this.resultGenes = this._searchService.getSearchResultGenes();
+    this.resultGenes
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((genes) => {
+        for (const [source, selected] of Object.entries(
+          this.model.selectedGenes,
+        ) as [string, Set<string>][]) {
+          const visible = new Set(
+            genes.filter((g) => g.source === source).map((g) => g.name),
+          );
+          for (const name of selected)
+            if (!visible.has(name)) selected.delete(name);
+          if (!selected.size) delete this.model.selectedGenes[source];
+        }
+      });
     this.resultRegions = this._searchService.getSearchResultRegions();
   }
 
@@ -83,7 +117,9 @@ export class SearchComponent implements OnInit {
       reducer,
       {},
     );
-    const queryParams = {};
+    const defaults = comparisonSources(Object.keys(geneMatrix));
+    const selected = defaults.filter((id) => this.model.sources.includes(id));
+    const queryParams = { sources: sourceOverride(selected, defaults) };
     // TODO: should this use and be validated by the query params form or have
     // its own form?
     if (!isNaN(this.model.neighbors)) {
@@ -96,7 +132,29 @@ export class SearchComponent implements OnInit {
   }
 
   canSubmit(): boolean {
-    return Object.keys(this.model.selectedGenes).length > 0;
+    const references = Object.keys(this.model.selectedGenes);
+    return (
+      references.length > 0 &&
+      references.every(
+        (id) => comparisonSources([id], this.model.sources).length > 0,
+      )
+    );
+  }
+
+  eligibleSource(id: string): boolean {
+    return (
+      comparisonSources(Object.keys(this.model.selectedGenes), [id]).length > 0
+    );
+  }
+
+  get comparisonGroups(): string[] {
+    return [
+      ...new Set(
+        Object.keys(this.model.selectedGenes)
+          .map((id) => this._appConfig.getServer(id)?.familyBase)
+          .filter(Boolean),
+      ),
+    ] as string[];
   }
 
   getServerName(id: string): string {

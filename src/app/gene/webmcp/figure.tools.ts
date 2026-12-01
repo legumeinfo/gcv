@@ -73,7 +73,7 @@ async function clusterGene(
   context: ViewContext,
   args: { cluster?: number; clusterGene?: string },
   current: string | undefined,
-  queryGenes: string[],
+  queryGenes: { name: string; source: string }[],
 ): Promise<string> {
   if (args.clusterGene !== undefined) return args.clusterGene;
   const { queryTracks } = await viewTracks(context);
@@ -92,11 +92,15 @@ async function clusterGene(
       `No cluster ${cluster}; the view has clusters ${clusters.join(', ')}.`,
     );
   }
-  const names = new Set(tracks.flatMap((t) => t.genes));
-  return (
-    queryGenes.find((g) => names.has(g)) ??
-    tracks[0].genes[Math.floor(tracks[0].genes.length / 2)]
+  const gene = queryGenes.find((g) =>
+    tracks.some((t) => t.source === g.source && t.genes.includes(g.name)),
   );
+  const name =
+    gene?.name ?? tracks[0].genes[Math.floor(tracks[0].genes.length / 2)];
+  const source = gene?.source ?? tracks[0].source;
+  return queryTracks.some((t) => t.source !== source && t.genes.includes(name))
+    ? source + '@' + name
+    : name;
 }
 
 // what a drawn figure claims, as make_figure and read_figure report it
@@ -319,12 +323,7 @@ const makeFigure = defineGcvWebMcpTool({
       throw new WebMcpToolError('Give merge or mergePairs, not both.');
     }
     const spec: FigureSpec = {
-      cl: await clusterGene(
-        context,
-        args,
-        current?.cl,
-        queryGenes.map((g) => g.name),
-      ),
+      cl: await clusterGene(context, args, current?.cl, queryGenes),
       top: args.top,
       tracks: args.tracks,
       genus: args.genera,

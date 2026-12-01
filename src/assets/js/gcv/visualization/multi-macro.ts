@@ -37,6 +37,12 @@ export class MultiMacro {
     const chromosomeIDs = multiMacroTracks.map((t) => t.chromosome);
     this.data = {
       blocks: [],
+      records: new Map(
+        multiMacroTracks.map((t) => [
+          t.chromosome,
+          { chromosome: t.name ?? t.chromosome, source: t.source },
+        ]),
+      ),
       blockSources: chromosomeIDs.reduce((sources, id) => {
         sources[id] = new Set();
         return sources;
@@ -172,7 +178,7 @@ export class MultiMacro {
       eventBus.publish({
         type,
         targets: {
-          chromosome: chromosome.id,
+          ...this.data.records.get(chromosome.id),
           organism: this.data.genusSpecies[chromosome.id],
         },
       });
@@ -184,11 +190,11 @@ export class MultiMacro {
         targets: {
           block: {
             source: {
-              chromosome: block.source_id,
+              ...this.data.records.get(block.source_id),
               locus: [block.source_start, block.source_end],
             },
             reference: {
-              chromosome: block.block_id,
+              ...this.data.records.get(block.block_id),
               locus: [block.start, block.end],
             },
             orientation: block.orientation,
@@ -308,16 +314,29 @@ export class MultiMacro {
    */
   protected eventHandler(event) {
     // select the relevant elements in the viewer
+    const sector = (record) => {
+      let match: string | undefined;
+      for (const [id, ref] of this.data.records) {
+        if (
+          ref.chromosome === record.chromosome &&
+          (!record.source || ref.source === record.source)
+        ) {
+          if (match !== undefined) return undefined;
+          match = id;
+        }
+      }
+      return match;
+    };
     let selection;
     if (Object.prototype.hasOwnProperty.call(event.targets, 'block')) {
       const block = event.targets.block;
       // block
       const selector =
         "[data-chromosome='" +
-        block.source.chromosome +
+        sector(block.source) +
         "']" +
         "[data-reference-chromosome='" +
-        block.reference.chromosome +
+        sector(block.reference) +
         "']" +
         "[data-locus='" +
         block.source.locus.join(':') +
@@ -331,10 +350,10 @@ export class MultiMacro {
         ', ' +
         // corresponding block
         "[data-reference-chromosome='" +
-        block.source.chromosome +
+        sector(block.source) +
         "']" +
         "[data-chromosome='" +
-        block.reference.chromosome +
+        sector(block.reference) +
         "']" +
         "[data-reference-locus='" +
         block.source.locus.join(':') +
@@ -349,10 +368,10 @@ export class MultiMacro {
         // chord
         '.chord' +
         "[data-chromosome='" +
-        block.source.chromosome +
+        sector(block.source) +
         "']" +
         "[data-reference-chromosome='" +
-        block.reference.chromosome +
+        sector(block.reference) +
         "']" +
         "[data-locus='" +
         block.source.locus.join(':') +
@@ -366,10 +385,10 @@ export class MultiMacro {
     ) {
       const selector =
         "[data-chromosome='" +
-        event.targets.chromosome +
+        sector(event.targets) +
         "'], " +
         "[data-reference-chromosome='" +
-        event.targets.chromosome +
+        sector(event.targets) +
         "']";
       selection = this.circos.svg.selectAll(selector);
     } else if (

@@ -14,6 +14,7 @@ export type SameLocus = {
   tracks: {
     cluster: number;
     role: 'query' | 'result';
+    source: string;
     chromosome: string;
     fmin?: number;
     fmax?: number;
@@ -65,6 +66,7 @@ export function sameLocusTracks(clusters: ClusterAlignment[]): SameLocus[] {
           evidence,
           tracks: [a, b].map(({ cluster, track }) => ({
             cluster,
+            source: track.source,
             role: track.role,
             chromosome: track.chromosome,
             fmin: track.fmin,

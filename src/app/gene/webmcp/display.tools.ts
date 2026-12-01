@@ -1,3 +1,4 @@
+import { geneSourceInView } from './lookup';
 // WebMCP tools that change what the user sees in the gene view without
 // changing its analysis: highlighting, panels, family emphasis and downloads.
 import { Injectable, OnDestroy, inject } from '@angular/core';
@@ -265,7 +266,10 @@ const openPanel = defineGcvWebMcpTool({
       case 'gene': {
         requireArg(gene, 'gene');
         const name = resolveGene(tracks, gene);
-        const holder = tracks.find((t) => t.genes.includes(name));
+        const owner = geneSourceInView(name, tracks);
+        const holder = tracks.find(
+          (t) => t.source === owner && t.genes.includes(name),
+        );
         const i = holder.genes.indexOf(name);
         const stack = panels.microViewerID(holder.cluster);
         ids = [

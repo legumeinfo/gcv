@@ -1,3 +1,4 @@
+import { comparisonSources } from '@gcv/core/models/params/source.model';
 // Angular
 import { Injectable, inject } from '@angular/core';
 import { Observable, combineLatest, empty } from 'rxjs';
@@ -38,7 +39,7 @@ import {
   Track,
 } from '@gcv/gene/models';
 import { ClusterMixin } from '@gcv/gene/models/mixins';
-import { trackMap } from '@gcv/gene/models/shims';
+import { BlockTarget, targetNames, trackMap } from '@gcv/gene/models/shims';
 import { TrackID, trackID } from '@gcv/gene/store/utils';
 
 @Injectable()
@@ -479,19 +480,24 @@ export class ProcessService {
 
   getTrackSearchProcess(clusterID: number): ProcessStream {
     // emit a new process every time the micro-synteny or source params change
-    return this._store.select(fromProcess.selectQueryAndSourceParams).pipe(
-      map(([queryParams, sourceParams]) => {
-        const sources = sourceParams.sources;
-        const subprocesses = this._getTrackSearchSubprocesses(
-          clusterID,
-          sources,
-        );
-        return {
-          subprocesses,
-          status: this._getTrackSearchProcessStatus(subprocesses),
-        };
-      }),
-    );
+    return this._store
+      .select(fromProcess.selectClusterSearchInputs(clusterID))
+      .pipe(
+        map(([, sourceParams, tracks]) => {
+          const sources = comparisonSources(
+            tracks.map((t) => t.source),
+            sourceParams.sources,
+          );
+          const subprocesses = this._getTrackSearchSubprocesses(
+            clusterID,
+            sources,
+          );
+          return {
+            subprocesses,
+            status: this._getTrackSearchProcessStatus(subprocesses),
+          };
+        }),
+      );
   }
 
   private _getTrackAlignmentProcessStatus(
@@ -733,15 +739,20 @@ export class ProcessService {
   private _getMacroBlockSubprocesses(
     chromosomes: { name: string; source: string }[],
     sources: string[],
-    targets: string[],
+    targets: BlockTarget[],
   ): Observable<ProcessStatusStream> {
     // emit a subprocess for each source
     return Observable.create((observer) => {
       sources.forEach((source) => {
+        const references = chromosomes.filter(
+          (c) => comparisonSources([c.source], [source]).length,
+        );
+        const names = targetNames(targets, source);
+        if (!references.length || (targets.length && !names.length)) return;
         const subprocess = this._getMacroBlockSubprocess(
-          chromosomes,
+          references,
           source,
-          targets,
+          names,
         );
         observer.next(subprocess);
       });
@@ -792,7 +803,7 @@ export class ProcessService {
 
   getMacroBlockProcess(
     chromosomes: { name: string; source: string }[],
-    targets: string[] = [],
+    targets: BlockTarget[] = [],
   ): ProcessStream {
     // emit a new process every time the source or block params change
     return this._store.select(fromProcess.selectSourceAndBlockParams).pipe(
@@ -814,7 +825,7 @@ export class ProcessService {
   private _getMacroBlockPositionSubprocess(
     chromosomes: { name: string; source: string }[],
     source: string,
-    targets: string[],
+    targets: BlockTarget[],
   ): ProcessStatusStream {
     const chromosomeIDs = new Set(
       arrayFlatten(
@@ -886,20 +897,20 @@ export class ProcessService {
   private _getMacroBlockPositionSubprocesses(
     chromosomes: { name: string; source: string }[],
     sources: string[],
-    targets: string[],
+    targets: BlockTarget[],
   ): Observable<ProcessStatusStream> {
     const chromosomeIDs = new Set(
       arrayFlatten(
         chromosomes.map((c) =>
           arrayFlatten(
-            sources.map((s) => {
+            comparisonSources([c.source], sources).map((s) => {
               const wildcardID = {
                 referenceSource: c.source,
                 reference: c.name,
                 chromosomeSource: s,
               };
               if (targets.length > 0) {
-                return targets.map((name) => {
+                return targetNames(targets, s).map((name) => {
                   const id = { ...wildcardID, chromosome: name };
                   return pairwiseBlocksID(id);
                 });
@@ -986,7 +997,7 @@ export class ProcessService {
 
   getMacroBlockPositionProcess(
     chromosomes: { name: string; source: string }[],
-    targets: string[] = [],
+    targets: BlockTarget[] = [],
   ): ProcessStream {
     // emit a new process every time the source or block params change
     return this._store.select(fromProcess.selectSourceAndBlockParams).pipe(
@@ -1016,7 +1027,7 @@ export class ProcessService {
             name,
             source,
           }));
-          const targets = chromosomes.map((id) => id.name);
+          const targets = IDs;
           return this.getMacroBlockProcess(IDs, targets);
         }),
       );
@@ -1033,7 +1044,7 @@ export class ProcessService {
             name,
             source,
           }));
-          const targets = chromosomes.map((id) => id.name);
+          const targets = IDs;
           return this.getMacroBlockPositionProcess(IDs, targets);
         }),
       );

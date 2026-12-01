@@ -1,3 +1,4 @@
+import { comparisonSources } from '@gcv/core/models/params/source.model';
 // What an agent needs to know about the gene view: which query genes loaded,
 // how they clustered, which searches finished, and whether the view has
 // settled, i.e. every request the current URL implies has succeeded or failed.
@@ -165,7 +166,10 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
         genes: t.genes.length,
       }));
     const searches: Record<string, LoadStatus> = {};
-    (params as SourceParams).sources.forEach((source) => {
+    comparisonSources(
+      queryTracks.map((t) => t.source),
+      (params as SourceParams).sources,
+    ).forEach((source) => {
       searches[source] = searchStatus(partialMicroTrackID(cluster, source));
       if (searches[source] === 'failed') {
         issues.push(`The ${source} search for cluster ${cluster} failed`);

@@ -1,7 +1,7 @@
 // Angular
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, throwError } from 'rxjs';
+import { Observable, from, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 // store
 import { Store } from '@ngrx/store';
@@ -109,7 +109,8 @@ export class RegionService extends HttpService {
     end: number,
     source: string,
   ): Observable<any> {
-    const request = this._appConfig.getServerRequest(source, 'regionLinks');
+    const request = this._appConfig.getServer(source)?.regionLinks;
+    if (!request) return of([]);
     const makeUrl = (url: string) =>
       this.regionToRegionLinksURL(request.url, chromosome, start, end);
     return this._makeHttpRequest<any>(request, {}, makeUrl);

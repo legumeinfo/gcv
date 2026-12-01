@@ -1,3 +1,6 @@
+@if (sourceNotice | async; as notice) {
+  <p role="status">{{ notice }}</p>
+}
 <gcv-left-slider></gcv-left-slider>
 <div
   class="viewers"

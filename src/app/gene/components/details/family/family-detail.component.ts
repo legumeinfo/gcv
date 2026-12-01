@@ -90,11 +90,11 @@ export class FamilyDetailComponent implements OnDestroy, OnInit {
     this.genes = [];
     const { id } = this.family;
 
+    const selectedFamilies = new Set(id.split(','));
     tracks.forEach(({ source, families, genes }) => {
-      const familyGenes = genes.filter((g, i) => {
-        const f = families[i];
-        return (f.length > 0 && id.includes(f)) || f === id;
-      });
+      const familyGenes = genes.filter((g, i) =>
+        selectedFamilies.has(families[i]),
+      );
       if (familyGenes.length > 0) {
         if (!(source in this.geneMatrix)) {
           this.geneMatrix[source] = [];
@@ -108,15 +108,17 @@ export class FamilyDetailComponent implements OnDestroy, OnInit {
     // service from the config file (see gene links service)
     this.familyTreeLinks = [];
     if (id.split(',').length === 1 && id !== '') {
-      const geneString = this.genes.join(',');
       Object.keys(this.geneMatrix).forEach((s) => {
         const server = this._appConfig.getServer(s);
-        if (
-          server !== undefined &&
-          Object.prototype.hasOwnProperty.call(server, 'familyTreeLink')
-        ) {
+        if (server?.familyTreeLink) {
           const familyTreeLink = {
-            url: server.familyTreeLink.url + id + '&gene_name=' + geneString,
+            url:
+              server.familyTreeLink.url +
+              encodeURIComponent(id) +
+              '&gene_name=' +
+              [...new Set<string>(this.geneMatrix[s])]
+                .map(encodeURIComponent)
+                .join(','),
             text: server.name,
           };
           this.familyTreeLinks.push(familyTreeLink);

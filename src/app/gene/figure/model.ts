@@ -1,3 +1,4 @@
+import { scopedNames } from '@gcv/gene/alignment/names';
 // Builds a micro-synteny figure from a cluster of the view and the figure's
 // spec: which tracks it keeps and in what order, which columns it shows,
 // how each gene is colored, and notes on everything the spec asked for that
@@ -19,7 +20,6 @@ import {
   ClusterAlignment,
   SameLocus,
   TrackAlignment,
-  matchGeneName,
 } from '@gcv/gene/alignment';
 import { FigurePalette, ParsedFigureSpec } from '@gcv/gene/models/params';
 import { ENCODINGS, FigureEncoding, HOLLOW, NEUTRAL } from './palette';
@@ -197,15 +197,21 @@ function figureMarks(
   spec: ParsedFigureSpec,
   tracks: FigureTrack[],
   chromosomes: string[][],
+  sources: string[],
   notes: string[],
 ): { marks: FigureMarks; manifest: FigureManifest['marks'] } {
   const drawn = tracks.flatMap((t, track) =>
     t.genes.map((gene) => ({ track, gene })),
   );
-  const names = unique(drawn.map((d) => d.gene.name));
+
   // every drawing of the gene named, or why there is none
   const find = (gene: string, what: string) => {
-    const matches = matchGeneName(names, gene);
+    const candidates = drawn.filter(
+      (d) => scopedNames([d.gene.name], sources[d.track], gene).length,
+    );
+    const matches = unique(
+      candidates.map((d) => sources[d.track] + '@' + d.gene.name),
+    );
     if (matches.length === 0) {
       notes.push(`Not drawn: ${what}; ${gene} is not in the figure.`);
       return [];
@@ -216,7 +222,7 @@ function figureMarks(
       );
       return [];
     }
-    return drawn.filter((d) => d.gene.name === matches[0]);
+    return candidates;
   };
   const manifest: FigureManifest['marks'] = {
     emphasised: [],
@@ -240,7 +246,10 @@ function figureMarks(
       y: first.gene.y,
       text,
     });
-    manifest.names.push({ gene: first.gene.name, text });
+    manifest.names.push({
+      gene: gene.includes('@') ? gene : first.gene.name,
+      text,
+    });
   });
   (spec.span ?? []).forEach(({ from, to, text }) => {
     const what = text !== undefined ? `the span “${text}”` : 'a span';
@@ -257,8 +266,8 @@ function figureMarks(
       ...(text !== undefined ? { text } : {}),
     });
     manifest.spans.push({
-      from: a.gene.name,
-      to: b.gene.name,
+      from: from.includes('@') ? from : a.gene.name,
+      to: to.includes('@') ? to : b.gene.name,
       columns,
       ...(text !== undefined ? { text } : {}),
     });
@@ -267,7 +276,20 @@ function figureMarks(
     const what = `the position ${text !== undefined ? `“${text}” ` : ''}${chromosome}:${position}`;
     let placed = 0;
     tracks.forEach((t, track) => {
-      if (!chromosomes[track].includes(chromosome)) return;
+      if (
+        !chromosomes[track].some(
+          (c) => c === chromosome || sources[track] + '@' + c === chromosome,
+        )
+      )
+        return;
+      if (
+        !chromosome.includes('@') &&
+        chromosomes.some(
+          (names, i) =>
+            sources[i] !== sources[track] && names.includes(chromosome),
+        )
+      )
+        return;
       const at = positionToColumn(t.genes, position);
       if (at === undefined || at.clipped !== undefined) return;
       const inside = t.genes.find(
@@ -315,8 +337,9 @@ function chooseTracks(
     spec.tracks.forEach((gene) => {
       const holders = results.filter(
         (t) =>
-          matchGeneName(
+          scopedNames(
             t.aligned.genes.map((g) => g.name),
+            t.aligned.source,
             gene,
           ).length > 0,
       );
@@ -369,6 +392,7 @@ function mergePairs(
   const find = (t: SameLocus['tracks'][number]) =>
     kept.find(
       (k) =>
+        k.aligned.source === t.source &&
         k.aligned.chromosome === t.chromosome &&
         k.aligned.fmin === t.fmin &&
         k.aligned.fmax === t.fmax,
@@ -383,8 +407,9 @@ function mergePairs(
     const holder = (gene: string) =>
       kept.filter(
         (t) =>
-          matchGeneName(
+          scopedNames(
             t.aligned.genes.map((g) => g.name),
+            t.aligned.source,
             gene,
           ).length > 0,
       );
@@ -434,9 +459,20 @@ function columnRange(
       ...kept.filter((t) => t.aligned.role === 'query'),
       ...kept.filter((t) => t.aligned.role !== 'query'),
     ];
-    for (const t of ordered) {
-      const [name] = matchGeneName(
+    const holders = ordered.filter(
+      (t) =>
+        scopedNames(
+          t.aligned.genes.map((g) => g.name),
+          t.aligned.source,
+          gene,
+        ).length,
+    );
+    if (new Set(holders.map((t) => t.aligned.source)).size > 1)
+      return undefined;
+    for (const t of holders) {
+      const [name] = scopedNames(
         t.aligned.genes.map((g) => g.name),
+        t.aligned.source,
         gene,
       );
       const found = t.aligned.genes.find((g) => g.name === name);
@@ -487,7 +523,9 @@ export function figureModel(inputs: FigureInputs): FigureModel {
 
   // the families' genes among the genes shown
   const shownGenes = kept.flatMap((t) =>
-    t.drawn.genes.filter((g) => inRange(g.x)),
+    t.drawn.genes
+      .filter((g) => inRange(g.x))
+      .map((g) => ({ ...g, source: t.aligned.source })),
   );
   const counts = new Map<string, number>();
   shownGenes
@@ -512,8 +550,6 @@ export function figureModel(inputs: FigureInputs): FigureModel {
   // or by default every family the figure can color.
   let requested: string[];
   if (spec.colour !== undefined) {
-    const names = unique(shownGenes.map((g) => g.name));
-    const familyOf = new Map(shownGenes.map((g) => [g.name, g.family]));
     requested = [];
     spec.colour.forEach((item) => {
       if (counts.has(item)) {
@@ -524,7 +560,10 @@ export function figureModel(inputs: FigureInputs): FigureModel {
         } else requested.push(item);
         return;
       }
-      const matches = matchGeneName(names, item);
+      const genes = shownGenes.filter(
+        (g) => scopedNames([g.name], g.source, item).length,
+      );
+      const matches = unique(genes.map((g) => g.source + '@' + g.name));
       if (matches.length > 1) {
         notes.push(
           `Not colored: ${item} names several genes (${matches.join(', ')}), so use the full name.`,
@@ -534,7 +573,7 @@ export function figureModel(inputs: FigureInputs): FigureModel {
           `Not colored: ${item} is neither a family nor a gene in the figure.`,
         );
       } else {
-        const family = familyOf.get(matches[0]);
+        const family = genes[0].family;
         if (family === '') {
           notes.push(`Not colored: ${item} has no family.`);
         } else if (!matched(family)) {
@@ -719,6 +758,7 @@ export function figureModel(inputs: FigureInputs): FigureModel {
         ? [t.chromosome, t.mergedWith]
         : [t.chromosome],
     ),
+    manifestTracks.map((t) => t.source),
     notes,
   );
 
@@ -870,8 +910,15 @@ function trackOptions(tracks: Track[], chosen: Track[]): TrackOption[] {
     const byDistance = names
       .map((name, i) => ({ name, d: Math.abs(i - middle) }))
       .sort((a, b) => a.d - b.d);
-    const gene =
+    const anchor =
       byDistance.find(({ name }) => !others.has(name))?.name ?? names[middle];
+    const gene = results.some(
+      (o) =>
+        o.aligned.source !== t.aligned.source &&
+        o.aligned.genes.some((g) => g.name === anchor),
+    )
+      ? t.aligned.source + '@' + anchor
+      : anchor;
     const [species, strain] = t.aligned.species.split(':');
     return {
       gene,

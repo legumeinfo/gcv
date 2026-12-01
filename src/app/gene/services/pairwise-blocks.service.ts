@@ -1,3 +1,5 @@
+import { BlockTarget, targetNames } from '@gcv/gene/models/shims';
+import { comparisonSources } from '@gcv/core/models/params/source.model';
 // Angular
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -117,13 +119,20 @@ export class PairwiseBlocksService extends HttpService {
     tracks: Track[],
     sources: string[],
     params: BlockParams,
-    // TODO: targets should specify sources
-    targets: string[] = [],
+    targets: BlockTarget[] = [],
   ): Observable<PairwiseBlocks[]> {
     const trackActions = tracks.map((t) => {
-      return sources.map((s) => {
-        const payload = { chromosome: t, source: s, params, targets };
-        return pairwiseBlocksActions.get(payload);
+      return comparisonSources([t.source], sources).flatMap((s) => {
+        const names = targetNames(targets, s);
+        if (targets.length && !names.length) return [];
+        return [
+          pairwiseBlocksActions.get({
+            chromosome: t,
+            source: s,
+            params,
+            targets: names,
+          }),
+        ];
       });
     });
     trackActions.forEach((ta) => ta.forEach((a) => this._store.dispatch(a)));

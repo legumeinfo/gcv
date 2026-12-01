@@ -1,3 +1,7 @@
+import {
+  comparisonSources,
+  sourceParamParsers,
+} from '@gcv/core/models/params/source.model';
 // Angular
 import {
   AfterViewInit,
@@ -7,6 +11,8 @@ import {
   ChangeDetectionStrategy,
   inject,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { AppConfig } from '@gcv/core/models';
 import { Observable, Subject, combineLatest } from 'rxjs';
 import { map, takeUntil, tap } from 'rxjs/operators';
 // app
@@ -33,6 +39,39 @@ import * as fromViewers from './viewers';
   providers: [PanelService, GeneViewHighlight],
 })
 export class GeneComponent implements AfterViewInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  sourceNotice = combineLatest([
+    this.route.paramMap,
+    this.route.queryParamMap,
+  ]).pipe(
+    map(([matrix, query]) => {
+      const ids = AppConfig.getServerIDs();
+      const references = matrix.keys.filter((id) => ids.includes(id));
+      const eligible = comparisonSources(references);
+      const requested = sourceParamParsers.sources(query.getAll('sources'));
+      const unavailable = [
+        ...matrix.keys.filter((id) => !ids.includes(id)),
+        ...requested.filter((id) => !ids.includes(id)),
+      ];
+      const skipped = requested.filter(
+        (id) => ids.includes(id) && !eligible.includes(id),
+      );
+      const groups = new Set(
+        references.map((id) => AppConfig.instance.getServer(id)?.familyBase),
+      );
+      return [
+        unavailable.length
+          ? 'Unavailable sources: ' + unavailable.join(', ')
+          : '',
+        skipped.length ? 'Different family base: ' + skipped.join(', ') : '',
+        groups.size > 1
+          ? 'Comparisons run separately for each gene-family base.'
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }),
+  );
   private _microTracksService = inject(MicroTracksService);
   private _panelService = inject(PanelService);
   private _paramsService = inject(ParamsService);

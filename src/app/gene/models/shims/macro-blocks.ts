@@ -14,6 +14,7 @@ function track(referenceTrack, chromosomeBlocks, genesMap) {
   const { chromosome, chromosomeGenus, chromosomeSpecies } = chromosomeBlocks;
   return {
     chromosome,
+    source: chromosomeBlocks.chromosomeSource,
     genus: chromosomeGenus,
     species: chromosomeSpecies,
     blocks: chromosomeBlocks.blocks

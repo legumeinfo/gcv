@@ -59,17 +59,27 @@ export class SearchService extends HttpService {
     return throwError(error);
   }
 
+  getFailedSources(): Observable<string[]> {
+    return this._store
+      .select(fromSearch.selectFailedSources)
+      .pipe(
+        map((ids) =>
+          ids.map((id) => this._appConfig.getServer(id)?.name ?? id),
+        ),
+      );
+  }
+
   getSearchQuery(): Observable<string> {
     return this._store.select(fromSearch.getQuery);
   }
 
   getSearchResultGenes(): Observable<{ source: string; name: string }[]> {
-    return this._store.select(fromSearch.getResultGenes);
+    return this._store.select(fromSearch.selectResultGenes);
   }
 
   getSearchResultRegions(): Observable<
     { source: string; gene: string; neighbors: number }[]
   > {
-    return this._store.select(fromSearch.getResultRegions);
+    return this._store.select(fromSearch.selectResultRegions);
   }
 }

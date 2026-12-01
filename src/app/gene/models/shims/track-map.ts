@@ -11,3 +11,15 @@ export function trackMap(tracks: Track[]): TrackMap {
   });
   return map;
 }
+
+export type BlockTarget = string | Pick<Track, 'name' | 'source'>;
+
+export function targetNames(targets: BlockTarget[], source: string): string[] {
+  return [
+    ...new Set(
+      targets.flatMap((t) =>
+        typeof t === 'string' ? [t] : t.source === source ? [t.name] : [],
+      ),
+    ),
+  ];
+}

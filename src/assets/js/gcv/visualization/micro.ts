@@ -63,7 +63,13 @@ export class Micro extends Visualizer {
       /* noop */
     } else if (Object.prototype.hasOwnProperty.call(event.targets, 'genes')) {
       const selectors = event.targets.genes.map(
-        (g) => "[data-gene='" + g + "']",
+        (g) =>
+          "[data-gene='" +
+          CSS.escape(g) +
+          "']" +
+          (event.targets.source
+            ? "[data-source='" + CSS.escape(event.targets.source) + "']"
+            : ''),
       );
       const selector = selectors.join(',');
       selection = this.viewer.selectAll(selector);
@@ -77,6 +83,8 @@ export class Micro extends Visualizer {
       Object.prototype.hasOwnProperty.call(event.targets, 'chromosome')
     ) {
       let selector = "[data-chromosome='" + event.targets.chromosome + "']";
+      if (event.targets.source)
+        selector += "[data-source='" + CSS.escape(event.targets.source) + "']";
       if (Object.prototype.hasOwnProperty.call(event.targets, 'extent')) {
         selector += "[data-extent='" + event.targets.extent.join(':') + "']";
       }
@@ -286,6 +294,7 @@ export class Micro extends Visualizer {
       .attr('data-micro-track', i.toString())
       .attr('data-extent', this.intervals[i].join(':'))
       .attr('data-chromosome', t.chromosome_name)
+      .attr('data-source', t.source)
       .attr('data-organism', t.genus + ' ' + t.species);
     const neighbors = [];
     const railHeight = (n) => Math.abs(obj.y(n.a.y) - obj.y(n.b.y));
@@ -315,6 +324,7 @@ export class Micro extends Visualizer {
         eventBus.publish({
           type,
           targets: {
+            source: t.source,
             genes: [gene.name],
             family: gene.family,
           },
@@ -327,6 +337,7 @@ export class Micro extends Visualizer {
       .append('g')
       .attr('class', 'gene')
       .attr('data-gene', (g) => g.name)
+      .attr('data-source', t.source)
       .attr('data-family', (g) => g.family)
       .attr('data-column', (g) => g.x)
       .attr('transform', (g) => {
@@ -355,7 +366,10 @@ export class Micro extends Visualizer {
       )
       .attr('class', (g) => {
         let c = 'point';
-        if (obj.options.highlight.indexOf(g.name) !== -1) {
+        if (
+          obj.options.focusGene?.(t, g) ||
+          obj.options.highlight.includes(g.name)
+        ) {
           c += ' focus';
         }
         if (g.family === '') {
@@ -430,6 +444,7 @@ export class Micro extends Visualizer {
         eventBus.publish({
           type,
           targets: {
+            source: track.source,
             genes: track.genes.map((g) => g.name),
             extent: interval,
             chromosome: track.chromosome_name,
@@ -449,6 +464,7 @@ export class Micro extends Visualizer {
       .attr('data-micro-track', (y, i) => i.toString())
       .attr('data-extent', (y, i) => this.intervals[i].join(':'))
       .attr('data-chromosome', (y, i) => this.data[i].chromosome_name)
+      .attr('data-source', (y, i) => this.data[i].source)
       .attr(
         'data-organism',
         (y, i) => this.data[i].genus + ' ' + this.data[i].species,

@@ -7,7 +7,12 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 // NgRx
-import { filter, map } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef } from '@angular/core';
+import {
+  sourceOverride,
+  sourceParamParsers,
+} from '@gcv/core/models/params/source.model';
 // app
 import { AppConfig, Server } from '@gcv/core/models';
 
@@ -21,6 +26,7 @@ export class AbstractSearchWidgetComponent implements OnInit {
   protected _activatedRoute = inject(ActivatedRoute);
   protected router = inject(Router);
 
+  private destroyRef = inject(DestroyRef);
   model: any;
   sources: Server[];
 
@@ -40,21 +46,27 @@ export class AbstractSearchWidgetComponent implements OnInit {
 
   ngOnInit(): void {
     this._activatedRoute.queryParams
-      .pipe(
-        filter((queryParams) => 'q' in queryParams),
-        map((queryParams) => queryParams['q']),
-      )
-      .subscribe((query) => {
-        this.model.query = query;
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        this.model.query = params.q ?? '';
+        const ids = this.sources.map((s) => s.id);
+        this.model.sources =
+          params.q && params.sources !== undefined
+            ? ids.filter((id) =>
+                sourceParamParsers.sources(params.sources).includes(id),
+              )
+            : ids;
       });
   }
 
   submit(): void {
-    if (this.model.query != '') {
-      const query = this.model.query;
-      const sources = this.model.sources.join(',');
-      const url = `/search?q=${query}&sources=${sources}`;
-      this.router.navigateByUrl(url);
+    const q = this.model.query.trim();
+    if (q && this.model.sources.length) {
+      const sources = sourceOverride(
+        this.model.sources,
+        this.sources.map((s) => s.id),
+      );
+      this.router.navigate(['/search'], { queryParams: { q, sources } });
     }
   }
 }

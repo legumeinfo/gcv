@@ -67,3 +67,23 @@ export function resolveTrack(
     `Several tracks match; add cluster, gene or source to choose one: ${JSON.stringify(matches.map(trackLabel))}`,
   );
 }
+
+export function geneSourceInView(
+  name: string,
+  tracks: AlignedTrack[],
+): string | undefined {
+  const sources = [
+    ...new Set(
+      tracks.filter((t) => t.genes.includes(name)).map((t) => t.source),
+    ),
+  ];
+  if (sources.length > 1) {
+    throw new WebMcpToolError(
+      name +
+        ' occurs in multiple sources. Specify one of ' +
+        sources.join(', ') +
+        '.',
+    );
+  }
+  return sources[0];
+}

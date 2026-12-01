@@ -9,18 +9,20 @@ import {
   paramParsers,
   paramValidators,
 } from '@gcv/search/models/params';
-import * as fromParams from '@gcv/search/store/selectors/params';
+import { initialState } from '@gcv/search/store/reducers/params.reducer';
 
 export const routes: Routes = [
   {
     canActivate: [QueryParamsGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     path: '',
     component: SearchComponent,
     data: {
       paramMembers,
       paramParsers,
       paramValidators,
-      paramsSelector: fromParams.getParams,
+      defaults: initialState,
+      search: true,
     },
   },
 ];

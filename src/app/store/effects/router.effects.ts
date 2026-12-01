@@ -29,7 +29,11 @@ export class RouterEffects {
             navigation?.extractedUrl ??
             this.router.parseUrl(this.router.url);
           this.router.navigate(path, {
-            queryParams: { ...base.queryParams, ...query },
+            queryParams:
+              !path.length ||
+              path[0] === '/' + base.root.children.primary?.segments[0]?.path
+                ? { ...base.queryParams, ...query }
+                : query,
             ...extras,
           });
         }),

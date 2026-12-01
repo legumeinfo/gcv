@@ -18,3 +18,15 @@ export function matchGeneName(names: Iterable<string>, gene: string): string[] {
   }
   return all.filter((n) => matchesName(n, gene));
 }
+
+// Figure references may qualify an otherwise ambiguous gene or chromosome.
+export function scopedNames(
+  names: string[],
+  source: string,
+  reference: string,
+): string[] {
+  const at = reference.indexOf('@');
+  if (at < 0) return matchGeneName(names, reference);
+  if (reference.slice(0, at) !== source) return [];
+  return matchGeneName(names, reference.slice(at + 1));
+}

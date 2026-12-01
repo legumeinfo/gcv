@@ -57,7 +57,7 @@ export class AppComponent implements OnInit {
         routerActions.go({
           path: [path],
           query: queryParams,
-          extras: { replaceUrl: false },
+          extras: { replaceUrl: false, queryParams },
         }),
       );
     });

@@ -19,11 +19,11 @@ import { AppConfig, Server } from '@gcv/core/models';
 describe('SearchWidgetComponent (DOM)', () => {
   let fixture: ComponentFixture<SearchWidgetComponent>;
   let component: SearchWidgetComponent;
-  let navigateByUrl: jest.Mock;
+  let navigate: jest.Mock;
   let routeQueryParams: any;
 
   beforeEach(async () => {
-    navigateByUrl = jest.fn();
+    navigate = jest.fn();
     routeQueryParams = of({});
 
     // AppConfig is a throw-on-reinstantiate singleton; create once, reset each run.
@@ -41,7 +41,7 @@ describe('SearchWidgetComponent (DOM)', () => {
       declarations: [AbstractSearchWidgetComponent, SearchWidgetComponent],
       providers: [
         { provide: AppConfig, useValue: appConfig },
-        { provide: Router, useValue: { navigateByUrl } },
+        { provide: Router, useValue: { navigate } },
         // getter so a test can swap the params before the component initializes
         {
           provide: ActivatedRoute,
@@ -83,9 +83,9 @@ describe('SearchWidgetComponent (DOM)', () => {
       ) as HTMLButtonElement
     ).click();
 
-    expect(navigateByUrl).toHaveBeenCalledWith(
-      '/search?q=Glyma.09G134900&sources=lis',
-    );
+    expect(navigate).toHaveBeenCalledWith(['/search'], {
+      queryParams: { q: 'Glyma.09G134900', sources: undefined },
+    });
   }));
 
   it('does not navigate when the query is empty', () => {
@@ -95,7 +95,7 @@ describe('SearchWidgetComponent (DOM)', () => {
         'button[type="submit"]',
       ) as HTMLButtonElement
     ).click();
-    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('populates the query field from the ?q= route param on init', fakeAsync(() => {

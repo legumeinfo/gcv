@@ -237,12 +237,16 @@ export class MicroComponent implements AfterViewInit, OnDestroy, OnInit {
     const [tracks, queryGenes] = await firstValueFrom(
       combineLatest([this.queryTracks, this._geneService.getQueryGenes()]),
     );
-    const names = new Set(tracks.flatMap((t) => t.genes));
-    const gene =
-      queryGenes.map((g) => g.name).find((g) => names.has(g)) ??
-      tracks[0]?.genes[Math.floor(tracks[0].genes.length / 2)];
-    if (gene !== undefined) {
-      this.figure.emit({ gene });
+    const query = queryGenes.find((g) =>
+      tracks.some((t) => t.source === g.source && t.genes.includes(g.name)),
+    );
+    const track = tracks[0];
+    if (track) {
+      const source = query?.source ?? track.source;
+      const name =
+        query?.name ?? track.genes[Math.floor(track.genes.length / 2)];
+      const ambiguous = queryGenes.some((g) => g.source !== source);
+      this.figure.emit({ gene: ambiguous ? source + '@' + name : name });
     }
   }
 
@@ -310,7 +314,8 @@ export class MicroComponent implements AfterViewInit, OnDestroy, OnInit {
     } = microShim(this.clusterID, queryTracks, tracks, genes, omittedFamilies);
     let options = {
       bold: bold,
-      highlight: queryGenes.map((g) => g.name),
+      focusGene: (t, g) =>
+        queryGenes.some((q) => q.source === t.source && q.name === g.name),
       selectiveColoring: familySizes,
       plotClick: (e, t, i) =>
         this.emitPlotClick(e, clusterTracks[i], queryTracks),

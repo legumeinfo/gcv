@@ -115,7 +115,7 @@ export class MacroCircosComponent implements AfterViewInit, OnDestroy, OnInit {
     ).pipe(
       switchMap(([chromosomes, sourceParams, blockParams]) => {
         const sources = sourceParams.sources;
-        const targets = chromosomes.map((c) => c.name);
+        const targets = chromosomes;
         return this._pairwiseBlocksService.getPairwiseBlocksForTracks(
           chromosomes,
           sources,

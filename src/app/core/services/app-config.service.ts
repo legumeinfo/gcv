@@ -224,6 +224,7 @@ export class AppConfigService extends AppConfig {
       const {
         id,
         name,
+        familyBase,
         genes,
         chromosome,
         microSearch,
@@ -237,6 +238,7 @@ export class AppConfigService extends AppConfig {
       return {
         id,
         name,
+        familyBase,
         genes,
         chromosome,
         microSearch,
