@@ -1,5 +1,7 @@
 import {
   comparisonSources,
+  familyBaseLabel,
+  queryFamilyGroups,
   sourceParamParsers,
 } from '@gcv/core/models/params/source.model';
 // Angular
@@ -56,16 +58,19 @@ export class GeneComponent implements AfterViewInit, OnDestroy {
       const skipped = requested.filter(
         (id) => ids.includes(id) && !eligible.includes(id),
       );
-      const groups = new Set(
-        references.map((id) => AppConfig.instance.getServer(id)?.familyBase),
-      );
+      const groups = queryFamilyGroups(references);
       return [
         unavailable.length
           ? 'Unavailable sources: ' + unavailable.join(', ')
           : '',
         skipped.length ? 'Different family base: ' + skipped.join(', ') : '',
         groups.size > 1
-          ? 'Comparisons run separately for each gene-family base.'
+          ? 'Genes are compared within each family base. ' +
+            Array.from(
+              groups,
+              ([base, names]) =>
+                `${names.join(', ')} (${familyBaseLabel(base)})`,
+            ).join(' · ')
           : '',
       ]
         .filter(Boolean)
@@ -128,16 +133,16 @@ export class GeneComponent implements AfterViewInit, OnDestroy {
     // URL's fig: the tab is open exactly while fig is
     combineLatest([
       this._microTracksService
-        .selectClusterIDs()
-        .pipe(tap((IDs) => this._panelService.reset(IDs))),
+        .getClusterTabs()
+        .pipe(tap((tabs) => this._panelService.reset(tabs))),
       this._paramsService.getFigureParams().pipe(map(({ fig }) => fig)),
       this._microTracksService.getQueryAlignment(),
     ])
       .pipe(takeUntil(this._destroy))
-      .subscribe(([IDs, fig, query]) => {
+      .subscribe(([tabs, fig, query]) => {
         if (fig === null) {
           this._panelService.closeFigure();
-        } else if (IDs.length > 0 && query.tracks.length > 0) {
+        } else if (tabs.size > 0 && query.tracks.length > 0) {
           this._panelService.openFigure(figureCluster(fig.cl, query.tracks));
         }
       });

@@ -60,7 +60,6 @@ export class GoldenLayoutDirective implements AfterContentInit, OnDestroy {
 
   private _layout: GoldenLayout;
   private _componentRefs: ComponentRefMap = {};
-  private _resizeHandler: () => void;
 
   // Angular hooks
 
@@ -85,19 +84,13 @@ export class GoldenLayoutDirective implements AfterContentInit, OnDestroy {
       this._unbindComponent.bind(this),
     );
 
+    this._layout.resizeWithContainerAutomatically = true;
+
     // load the layout configuration
     this._layout.loadLayout(this.config);
-
-    // add a resize listener
-    this._resizeHandler = this._resize.bind(this);
-    window.addEventListener('resize', this._resizeHandler);
   }
 
   private _destroy(): void {
-    // remove resize listener
-    if (this._resizeHandler) {
-      window.removeEventListener('resize', this._resizeHandler);
-    }
     // destroy all component refs
     Object.values(this._componentRefs).forEach((ref) => {
       this._componentService.destroyComponent(ref);
@@ -182,14 +175,6 @@ export class GoldenLayoutDirective implements AfterContentInit, OnDestroy {
     }
     // Fallback: use object reference as string
     return String((container as any)._element?.id || Math.random());
-  }
-
-  private _resize(): void {
-    if (this._layout) {
-      const width = this._el.nativeElement.offsetWidth;
-      const height = this._el.nativeElement.offsetHeight;
-      this._layout.setSize(width, height);
-    }
   }
 
   // finds the closest ancestor to an item that is a stack

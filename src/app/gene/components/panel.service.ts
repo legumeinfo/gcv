@@ -63,7 +63,7 @@ export class PanelService {
 
   // replaces every panel with the legends and a micro-synteny viewer per
   // cluster
-  reset(clusterIDs: number[]): void {
+  reset(clusterTabs: ReadonlyMap<number, string | undefined>): void {
     this._legendWidths.clear();
     this._fittedSize = undefined;
     this._figureCluster = undefined;
@@ -71,7 +71,7 @@ export class PanelService {
     this._layout.reset();
     this._closing = false;
     this._initializeLegends();
-    this._addMicroViewers(clusterIDs);
+    this._addMicroViewers(clusterTabs);
   }
 
   // the open panels, with their component instances
@@ -297,7 +297,9 @@ export class PanelService {
     this._fittedSize = this._layout.setRootChildWidth(id, target) ?? null;
   }
 
-  private _addMicroViewers(clusterIDs: number[]): void {
+  private _addMicroViewers(
+    clusterTabs: ReadonlyMap<number, string | undefined>,
+  ): void {
     const options = {
       plotClick: (e, id, track, queryTracks) => {
         const outputs = {
@@ -321,8 +323,8 @@ export class PanelService {
       },
       figure: (id, clusterID, gene) => this.makeFigure(clusterID, gene),
     };
-    clusterIDs.forEach((id) => {
-      const config = fromViewers.microConfigFactory(id, options);
+    clusterTabs.forEach((base, id) => {
+      const config = fromViewers.microConfigFactory(id, options, base);
       this._addItem(config, [0, 0]);
     });
   }

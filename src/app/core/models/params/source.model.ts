@@ -49,6 +49,25 @@ export function familyBase(source: string): string | undefined {
   return AppConfig.servers.find((s) => s.id === source)?.familyBase;
 }
 
+// Group query sources in configuration order so a shared link reads the same
+// regardless of the order in which its results were selected.
+export function queryFamilyGroups(
+  ids: string[],
+): Map<string | undefined, string[]> {
+  const groups = new Map<string | undefined, string[]>();
+  for (const server of AppConfig.servers) {
+    if (!ids.includes(server.id)) continue;
+    const names = groups.get(server.familyBase) ?? [];
+    names.push(server.name);
+    groups.set(server.familyBase, names);
+  }
+  return groups;
+}
+
+export function familyBaseLabel(base: string | undefined): string {
+  return base ?? 'Unspecified family base';
+}
+
 export function comparisonSources(
   querySources: string[],
   candidates = AppConfig.getServerIDs(),

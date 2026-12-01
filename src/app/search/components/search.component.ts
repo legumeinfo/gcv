@@ -1,5 +1,7 @@
 import {
   comparisonSources,
+  familyBaseLabel,
+  queryFamilyGroups,
   sourceOverride,
   sourceParamParsers,
 } from '@gcv/core/models/params/source.model';
@@ -30,6 +32,8 @@ export class SearchComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   unavailable: string[] = [];
+  selectedBases: string[] = [];
+  showComparisonToast = false;
   private _router = inject(Router);
   private _searchService = inject(SearchService);
 
@@ -88,6 +92,7 @@ export class SearchComponent implements OnInit {
             if (!visible.has(name)) selected.delete(name);
           if (!selected.size) delete this.model.selectedGenes[source];
         }
+        this.updateComparisonToast();
       });
     this.resultRegions = this._searchService.getSearchResultRegions();
   }
@@ -106,6 +111,7 @@ export class SearchComponent implements OnInit {
         delete this.model.selectedGenes[source];
       }
     }
+    this.updateComparisonToast();
   }
 
   viewGenes(): void {
@@ -147,14 +153,12 @@ export class SearchComponent implements OnInit {
     );
   }
 
-  get comparisonGroups(): string[] {
-    return [
-      ...new Set(
-        Object.keys(this.model.selectedGenes)
-          .map((id) => this._appConfig.getServer(id)?.familyBase)
-          .filter(Boolean),
-      ),
-    ] as string[];
+  private updateComparisonToast(): void {
+    const groups = queryFamilyGroups(Object.keys(this.model.selectedGenes));
+    if (groups.size !== this.selectedBases.length) {
+      this.showComparisonToast = groups.size > 1;
+    }
+    this.selectedBases = Array.from(groups.keys(), familyBaseLabel);
   }
 
   getServerName(id: string): string {

@@ -5,7 +5,11 @@ export const microLayoutComponent = {
   name: 'micro',
 };
 
-export function microConfigFactory(clusterID: number, outputs: any = {}) {
+export function microConfigFactory(
+  clusterID: number,
+  outputs: any = {},
+  base?: string,
+) {
   const id = `micro${clusterID}`;
   const options = {};
   let _outputs = {
@@ -36,7 +40,7 @@ export function microConfigFactory(clusterID: number, outputs: any = {}) {
     type: 'component',
     componentType: 'micro',
     id: id,
-    title: `Micro Synteny Cluster ${clusterID}`,
+    title: `Micro Synteny Cluster ${clusterID}${base ? ' · ' + base : ''}`,
     componentState: {
       inputs: { clusterID, options },
       outputs: {

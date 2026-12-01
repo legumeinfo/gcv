@@ -1,4 +1,9 @@
-import { familyBase } from '@gcv/core/models/params/source.model';
+import { selectRouteParams } from '@gcv/store/selectors/router';
+import {
+  familyBase,
+  familyBaseLabel,
+  queryFamilyGroups,
+} from '@gcv/core/models/params/source.model';
 // NgRx
 import { createSelector, createSelectorFactory } from '@ngrx/store';
 // store
@@ -105,13 +110,26 @@ export const getSelectedMicroTracksForCluster = (id: number) =>
     },
   );
 
-// NOTE: not memoized because successive distinct clusters could have same IDs
-export const selectClusterIDs = createSelector(
+const selectMixedFamilyBases = createSelector(
+  selectRouteParams,
+  (matrix) => queryFamilyGroups(Object.keys(matrix)).size > 1,
+);
+
+// A new set of tracks rebuilds the layout even when its cluster IDs repeat.
+export const selectClusterTabs = createSelector(
   getClusteredSelectedMicroTracks,
-  (tracks: (Track & ClusterMixin)[]): number[] => {
-    const IDs = tracks.map((t: ClusterMixin) => t.cluster);
-    const uniqueIDs = new Set(IDs);
-    return Array.from(uniqueIDs);
+  selectMixedFamilyBases,
+  (tracks, mixed): Map<number, string | undefined> => {
+    const tabs = new Map<number, string | undefined>();
+    for (const { cluster, source } of tracks) {
+      if (!tabs.has(cluster)) {
+        tabs.set(
+          cluster,
+          mixed ? familyBaseLabel(familyBase(source)) : undefined,
+        );
+      }
+    }
+    return tabs;
   },
 );
 

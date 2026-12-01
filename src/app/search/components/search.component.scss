@@ -9,3 +9,20 @@ select.dropdown-menu.form-control {
 select.dropdown-menu.form-control:not(.show) {
   display: none;
 }
+
+.family-toast-region {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(23rem, calc(100% - 2rem));
+  z-index: var(--bs-toast-zindex, 1090);
+  pointer-events: none;
+}
+
+.family-toast-region .toast {
+  --bs-toast-bg: var(--bs-body-bg);
+  width: 100%;
+  border-inline-start: 0.25rem solid var(--bs-primary);
+  pointer-events: auto;
+}

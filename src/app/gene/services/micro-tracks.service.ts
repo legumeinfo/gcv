@@ -78,8 +78,8 @@ export class MicroTracksService extends HttpService {
     return this._store.select(fromMicroTracks.getSelectedMicroTracks);
   }
 
-  selectClusterIDs(): Observable<number[]> {
-    return this._store.select(fromMicroTracks.selectClusterIDs);
+  getClusterTabs(): Observable<ReadonlyMap<number, string | undefined>> {
+    return this._store.select(fromMicroTracks.selectClusterTabs);
   }
 
   // returns all the aligned micro-tracks (selected and search result) belonging

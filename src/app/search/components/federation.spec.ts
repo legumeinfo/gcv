@@ -4,6 +4,8 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { ScriptService } from '@gcv/core/services';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -34,7 +36,7 @@ describe('federated navigation', () => {
         ({
           id,
           name: id.toUpperCase(),
-          familyBase: id === 'lis_fam3' ? 'fam3' : 'legfed',
+          familyBase: id === 'lis_fam3' ? 'Legume.fam3' : 'legfed_v1_0',
           search: { type: 'POST', url: '/api/' + id + '/search' },
         }) as Server,
     );
@@ -48,6 +50,8 @@ describe('federated navigation', () => {
         StoreRouterConnectingModule.forRoot(),
       ],
       providers: [
+        provideNoopAnimations(),
+        ScriptService,
         { provide: AppConfig, useValue: config },
         {
           provide: RouterStateSerializer,
@@ -130,6 +134,147 @@ describe('federated navigation', () => {
     expect(
       router.parseUrl(router.url).root.children.primary.segments[0].parameters,
     ).toEqual({ lis: 'shared', glycine: 'shared' });
+  });
+
+  it('shows a dismissible mixed-base notice and shares the selected sources in the path', async () => {
+    const harness = await RouterTestingHarness.create('/search?q=shared');
+    const http = TestBed.inject(HttpTestingController);
+    for (const source of config.servers) {
+      http
+        .expectOne(source.search.url)
+        .flush({ genes: ['shared'], regions: [] });
+    }
+    harness.detectChanges();
+    const page = harness.routeNativeElement;
+    const rows = Array.from(page.querySelector('table').tBodies[0].rows);
+    const select = (id: string) => {
+      rows
+        .find((row) => row.cells[2].textContent.trim() === id.toUpperCase())
+        .querySelector('input')
+        .click();
+      harness.detectChanges();
+    };
+    const toast = () => page.querySelector('.toast');
+    select('lis');
+    select('glycine');
+    expect(toast()).toBeNull();
+    select('lis_fam3');
+    expect(toast().textContent).toContain('2 gene family bases');
+    expect(toast().textContent).toContain('legfed_v1_0, Legume.fam3');
+    expect(toast().parentElement.getAttribute('aria-live')).toBe('polite');
+    toast().querySelector('button').click();
+    harness.detectChanges();
+    expect(toast()).toBeNull();
+    select('glycine');
+    expect(toast()).toBeNull();
+    select('lis_fam3');
+    select('lis_fam3');
+    expect(toast()).toBeTruthy();
+    select('lis_fam3');
+    expect(toast()).toBeNull();
+    select('lis_fam3');
+    const router = TestBed.inject(Router);
+    const navigation = firstValueFrom(
+      router.events.pipe(filter((e) => e instanceof NavigationEnd)),
+    );
+    page.querySelector<HTMLButtonElement>('button[type=submit]').click();
+    await navigation;
+    expect(router.url).toBe('/gene;lis=shared;lis_fam3=shared');
+    http.verify();
+  });
+
+  it('reconstructs the bases and tab titles when a shared gene link is opened directly', async () => {
+    const observer = globalThis.ResizeObserver;
+    const legend = config.macroLegend;
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    config.macroLegend = { format: '{GENUS} {SPECIES}' };
+    for (const s of config.servers) {
+      for (const key of [
+        'genes',
+        'chromosome',
+        'microSearch',
+        'blocks',
+      ] as const)
+        s[key] = { type: 'POST', url: '/api/' + s.id + '/' + key };
+    }
+    try {
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        {
+          path: 'gene',
+          loadChildren: () =>
+            import('@gcv/gene/gene.module').then((m) => m.GeneModule),
+        },
+      ]);
+      const harness = await RouterTestingHarness.create(
+        '/gene;lis=shared;lis_fam3=shared',
+      );
+      const page = harness.routeNativeElement;
+      expect(page.querySelector('.source-notice').textContent).toContain(
+        'LIS (legfed_v1_0) · LIS_FAM3 (Legume.fam3)',
+      );
+      const http = TestBed.inject(HttpTestingController);
+      function loadSource(s: Server) {
+        http.expectOne(s.genes.url).flush({
+          genes: [
+            {
+              name: 'shared',
+              family: 'F',
+              strand: 1,
+              fmin: 10,
+              fmax: 20,
+              chromosome: 'chr1',
+            },
+          ],
+        });
+        http.expectOne(s.chromosome.url).flush({
+          chromosome: {
+            length: 100,
+            genes: ['shared'],
+            families: ['F'],
+            genus: 'Glycine',
+            species: 'max',
+          },
+        });
+      }
+      const finishSearches = () => {
+        for (const request of http.match((req) =>
+          req.url.endsWith('/microSearch'),
+        )) {
+          if (!request.cancelled) request.flush({ tracks: [] });
+        }
+      };
+      loadSource(config.servers[0]);
+      loadSource(config.servers[2]);
+      finishSearches();
+      harness.detectChanges();
+      const titles = Array.from(
+        page.querySelectorAll<HTMLElement>('.lm_tab'),
+        (tab) => tab.title,
+      );
+      expect(titles).toContain('Micro Synteny Cluster 0 · legfed_v1_0');
+      expect(titles).toContain('Micro Synteny Cluster 1 · Legume.fam3');
+      await harness.navigateByUrl('/gene;lis=shared');
+      loadSource(config.servers[0]);
+      finishSearches();
+      harness.detectChanges();
+      expect(
+        harness.routeNativeElement.querySelector('.source-notice'),
+      ).toBeNull();
+      const tab = harness.routeNativeElement.querySelector<HTMLElement>(
+        '.lm_tab[title^="Micro Synteny Cluster"]',
+      );
+
+      http.verify({ ignoreCancelled: true });
+      expect(tab?.title).toBe('Micro Synteny Cluster 0');
+    } finally {
+      globalThis.ResizeObserver = observer;
+      config.macroLegend = legend;
+    }
   });
 
   it('drops defaults and invalid values while preserving analysis overrides, figure state and pinned sources', async () => {
