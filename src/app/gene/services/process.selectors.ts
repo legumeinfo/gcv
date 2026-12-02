@@ -4,6 +4,13 @@
 // same tuple the downstream pipe already destructures, so behavior is preserved
 // (see process.service.spec.ts) while satisfying @ngrx/avoid-combining-selectors.
 import { createSelector } from '@ngrx/store';
+import { PairwiseBlocks, Track } from '@gcv/gene/models';
+import {
+  BlockTarget,
+  blockIndexMap,
+  endpointGenes,
+} from '@gcv/gene/models/shims';
+import { TrackID, trackID } from '@gcv/gene/store/utils';
 import * as fromGenes from '@gcv/gene/store/selectors/gene';
 import * as fromChromosome from '@gcv/gene/store/selectors/chromosome';
 import * as fromMicroTracks from '@gcv/gene/store/selectors/micro-tracks';
@@ -102,3 +109,30 @@ export const selectSourceAndBlockParams = createSelector(
   fromParams.getBlockParams,
   (sourceParams, blockParams) => [sourceParams, blockParams] as const,
 );
+
+export const selectMacroBlockPositionInputs = (
+  chromosomes: TrackID[],
+  sources: string[],
+  targets: BlockTarget[],
+) => {
+  const selectEndpoints = createSelector(
+    fromChromosome.getChromosomesForIDs(chromosomes),
+    fromPairwiseBlocks.selectFilteredPairwiseBlocksForTracksAndTargets(
+      chromosomes,
+      sources,
+      targets,
+    ),
+    (tracks: Track[], blocks: PairwiseBlocks[]): Track[] => {
+      const indexes = blockIndexMap(blocks);
+      return tracks.flatMap((track) => {
+        const endpoints = indexes[trackID(track)];
+        return endpoints ? [endpointGenes(track, endpoints)] : [];
+      });
+    },
+  );
+  return createSelector(
+    selectEndpoints,
+    selectGeneLoadStates,
+    (tracks, states) => [tracks, states] as const,
+  );
+};

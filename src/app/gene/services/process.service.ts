@@ -22,14 +22,12 @@ import { pairwiseBlocksID } from '@gcv/gene/store/reducers/pairwise-blocks.reduc
 import * as fromRoot from '@gcv/store/reducers';
 import * as fromChromosome from '@gcv/gene/store/selectors/chromosome';
 import * as fromGenes from '@gcv/gene/store/selectors/gene';
-import * as fromPairwiseBlocks from '@gcv/gene/store/selectors/pairwise-blocks';
 import * as fromParams from '@gcv/gene/store/selectors/params';
 import * as fromPlots from '@gcv/gene/store/selectors/plots';
 import * as fromProcess from './process.selectors';
 // app
 import { arrayFlatten } from '@gcv/core/utils';
 import {
-  PairwiseBlocks,
   Plot,
   Process,
   ProcessStatus,
@@ -39,7 +37,7 @@ import {
   Track,
 } from '@gcv/gene/models';
 import { ClusterMixin } from '@gcv/gene/models/mixins';
-import { BlockTarget, targetNames, trackMap } from '@gcv/gene/models/shims';
+import { BlockTarget, targetNames } from '@gcv/gene/models/shims';
 import { TrackID, trackID } from '@gcv/gene/store/utils';
 
 @Injectable()
@@ -822,132 +820,29 @@ export class ProcessService {
     );
   }
 
-  private _getMacroBlockPositionSubprocess(
-    chromosomes: { name: string; source: string }[],
-    source: string,
-    targets: BlockTarget[],
-  ): ProcessStatusStream {
-    const chromosomeIDs = new Set(
-      arrayFlatten(
-        chromosomes.map((c) => {
-          const wildcardID = {
-            reference: c.name,
-            referenceSource: c.source,
-            chromosomeSource: source,
-          };
-          if (targets.length > 0) {
-            return targets.map((name) => {
-              return pairwiseBlocksID({ ...wildcardID, chromosome: name });
-            });
-          }
-          return [pairwiseBlocksID(wildcardID)];
-        }),
-      ),
-    );
-    // Intentionally keeps combineLatest with an inner map: it mixes the
-    // parameterized selector getChromosomesForIDs(chromosomes) with a
-    // getPairwiseBlocks whose filtering depends on the runtime chromosomeIDs and
-    // targets. Collapsing this into a single composed selector would require a
-    // per-call factory selector (no memoization benefit, worse readability), so
-    // the NgRx selector-composition rules are disabled for this one site.
-    /* eslint-disable @ngrx/avoid-combining-selectors */
-    return combineLatest(
-      // get chromosomes and blocks
-      this._store.select(fromChromosome.getChromosomesForIDs(chromosomes)),
-      this._store.select(fromPairwiseBlocks.getPairwiseBlocks).pipe(
-        map((blocks) => {
-          return blocks.filter((b) => {
-            const { chromosome: _chromosome, ...wildcard } = b;
-            const id =
-              targets.length > 0
-                ? pairwiseBlocksID(b)
-                : pairwiseBlocksID(wildcard);
-            return chromosomeIDs.has(id);
-          });
-        }),
-      ),
-      // get gene loading states
-      this._store.select(fromGenes.getLoading),
-      this._store.select(fromGenes.getLoaded),
-      this._store.select(fromGenes.getFailed),
-    ).pipe(
-      map(([chromosomes, pairwiseBlocks, loading, loaded, failed]) => {
-        const chromosomeMap = trackMap(chromosomes);
-        const genes: string[] = arrayFlatten(
-          pairwiseBlocks.map((blocks) => {
-            const id = trackID(blocks.reference, blocks.referenceSource);
-            const genes = chromosomeMap[id].genes;
-            return arrayFlatten(
-              blocks.blocks.map((b) => [genes[b.i], genes[b.j]]),
-            );
-          }),
-        );
-        return this._genesAndLoadStateToStatus(
-          genes,
-          source,
-          loading,
-          loaded,
-          failed,
-        );
-      }),
-    );
-    /* eslint-enable @ngrx/avoid-combining-selectors */
-  }
-
   private _getMacroBlockPositionSubprocesses(
-    chromosomes: { name: string; source: string }[],
+    chromosomes: TrackID[],
     sources: string[],
     targets: BlockTarget[],
   ): Observable<ProcessStatusStream> {
-    const chromosomeIDs = new Set(
-      arrayFlatten(
-        chromosomes.map((c) =>
-          arrayFlatten(
-            comparisonSources([c.source], sources).map((s) => {
-              const wildcardID = {
-                referenceSource: c.source,
-                reference: c.name,
-                chromosomeSource: s,
-              };
-              if (targets.length > 0) {
-                return targetNames(targets, s).map((name) => {
-                  const id = { ...wildcardID, chromosome: name };
-                  return pairwiseBlocksID(id);
-                });
-              }
-              return [pairwiseBlocksID(wildcardID)];
-            }),
-          ),
+    const inputs = this._store.select(
+      fromProcess.selectMacroBlockPositionInputs(chromosomes, sources, targets),
+    );
+    return inputs.pipe(
+      map(([tracks]) => tracks),
+      mergeAll(),
+      map((track) => track.source),
+      distinct(),
+      map((source) =>
+        inputs.pipe(
+          map(([tracks, states]) => {
+            const genes = tracks
+              .filter((track) => track.source === source)
+              .flatMap((track) => track.genes);
+            return this._genesAndLoadStateToStatus(genes, source, ...states);
+          }),
         ),
       ),
-    );
-    // group blocks by source
-    return this._store.select(fromPairwiseBlocks.getPairwiseBlocks).pipe(
-      // flatten arrays into single emissions
-      mergeAll(),
-      // only keep blocks with one of the chromosomes as the reference
-      filter((blocks: PairwiseBlocks) => {
-        const { chromosome: _chromosome, ...wildcard } = blocks;
-        const id =
-          targets.length > 0
-            ? pairwiseBlocksID(blocks)
-            : pairwiseBlocksID(wildcard);
-        return chromosomeIDs.has(id);
-      }),
-      // get sources from blocks that have loaded so we don't create a process
-      // for a source that genes will never be loaded from (it has no blocks)
-      map((blocks) => blocks.referenceSource),
-      // only let distinct sources through
-      distinct(),
-      // create a subprocess for each source
-      map((source) => {
-        const sourceChromosomes = chromosomes.filter((c) => c.source == source);
-        return this._getMacroBlockPositionSubprocess(
-          sourceChromosomes,
-          source,
-          targets,
-        );
-      }),
     );
   }
 

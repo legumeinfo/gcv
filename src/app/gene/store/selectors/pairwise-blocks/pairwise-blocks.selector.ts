@@ -11,7 +11,8 @@ import * as fromParams from '@gcv/gene/store/selectors/params';
 import { selectPairwiseBlocksState } from './pairwise-blocks-state.selector';
 // app
 import { arrayFlatten, memoizeArray } from '@gcv/core/utils';
-import { PairwiseBlocks, Track } from '@gcv/gene/models';
+import { PairwiseBlocks } from '@gcv/gene/models';
+import { TrackID } from '@gcv/gene/store/utils';
 import { MACRO_ORDER_ALGORITHMS } from '@gcv/gene/algorithms';
 import { macroRegexpFactory } from '@gcv/gene/algorithms/utils';
 
@@ -22,9 +23,8 @@ export const getPairwiseBlocks = createSelectorFactory(memoizeArray)(
   },
 );
 
-// TODO: update to accept any "track" that has the name and source attributes
 export const getPairwiseBlocksForTracks = (
-  tracks: Track[],
+  tracks: TrackID[],
   sources: string[],
 ) =>
   createSelectorFactory(memoizeArray)(
@@ -54,7 +54,7 @@ const orderAlgorithmMap = MACRO_ORDER_ALGORITHMS.reduce((map, a) => {
 }, {});
 
 export const getFilteredAndOrderedPairwiseBlocksForTracks = (
-  tracks: Track[],
+  tracks: TrackID[],
   sources: string[],
 ) =>
   createSelectorFactory(memoizeArray)(
@@ -74,7 +74,7 @@ export const getFilteredAndOrderedPairwiseBlocksForTracks = (
 // as above, further restricted to blocks on the requested target chromosomes
 // (an empty targets list keeps every block)
 export const selectFilteredPairwiseBlocksForTracksAndTargets = (
-  tracks: Track[],
+  tracks: TrackID[],
   sources: string[],
   targets: BlockTarget[],
 ) =>

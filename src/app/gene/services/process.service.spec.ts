@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideMockStore, MockStore } from '@ngrx/store/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
+import { AppConfig, Server } from '@gcv/core/models';
 
 import { ProcessService } from './process.service';
+import * as fromProcess from './process.selectors';
+import * as fromParams from '@gcv/gene/store/selectors/params';
 import { ProcessStatus, ProcessStatusStream } from '@gcv/gene/models';
 import * as fromGenes from '@gcv/gene/store/selectors/gene';
 import * as fromChromosome from '@gcv/gene/store/selectors/chromosome';
@@ -221,10 +224,88 @@ describe('ProcessService (reactive plumbing)', () => {
     });
   });
 
-  // Note: _getMacroBlockPositionSubprocess reads the parameterized selector
-  // getChromosomesForIDs(chromosomes), which can't be driven via MockStore's
-  // overrideSelector (its identity varies per call). That site is covered by the
-  // build and the macro-synteny Playwright tests rather than a unit test here.
+  describe('macro block endpoint positions', () => {
+    const reference = { name: 'Chr1', source: 'lis' };
+    const target = { name: 'Chr1', source: 'glycine' };
+    const first = { name: 'g1', source: 'lis' };
+    const last = { name: 'g2', source: 'lis' };
+    const targetGenes = [first, last].map((g) => ({ ...g, source: 'glycine' }));
+    const block = {
+      reference: 'Chr1',
+      referenceSource: 'lis',
+      chromosome: 'Chr1',
+      chromosomeSource: 'glycine',
+      blocks: [{ i: 0, j: 1, optionalMetrics: [0] }],
+    };
+    let servers: Server[];
+
+    beforeEach(() => {
+      servers = AppConfig.instance.servers;
+      const sources = ['lis', 'glycine', 'other'];
+      AppConfig.instance.servers = sources.map((id) => ({
+        id,
+        familyBase: 'legfed_v1_0',
+      })) as Server[];
+      set(fromProcess.selectSourceAndBlockParams, [{ sources }, {}]);
+      set(fromParams.getMacroFilterParams, { bregexp: '' });
+      set(fromParams.getMacroOrderParams, { border: 'distance' });
+      const tracks = [reference, target].map((id) => ({
+        ...id,
+        genes: ['g1', 'g2', 'g3'],
+        families: ['F1', 'F2', 'F3'],
+        cluster: 0,
+      }));
+      set(fromChromosome.getSelectedChromosomes, tracks);
+      set(fromChromosome.getChromosomes, tracks);
+      set(fromMicroTracks.getClusteredSelectedMicroTracks, tracks);
+      set(fromPairwiseBlocks.getPairwiseBlocks, [block]);
+      set(fromGenes.getLoaded, targetGenes);
+    });
+
+    afterEach(() => {
+      AppConfig.instance.servers = servers;
+    });
+
+    it('tracks both reference endpoints for a Circos link across same-named chromosomes', () => {
+      set(fromPairwiseBlocks.getPairwiseBlocks, [
+        block,
+        {
+          ...block,
+          chromosomeSource: 'other',
+          blocks: [{ i: 2, j: 2, optionalMetrics: [0] }],
+        },
+      ]);
+      const unrelated = { name: 'g3', source: 'lis' };
+      set(fromGenes.getLoading, [first, last, unrelated]);
+      let status: string;
+      const subscription = service
+        .getCircosBlockPositionProcess(0)
+        .pipe(switchMap((process) => process.status))
+        .subscribe((s) => (status = s.word));
+      try {
+        expect(status).toBe('process-running');
+        set(fromGenes.getLoaded, [...targetGenes, first]);
+        set(fromGenes.getLoading, [last, unrelated]);
+        expect(status).toBe('process-running');
+        set(fromGenes.getFailed, [last]);
+        set(fromGenes.getLoading, [unrelated]);
+        expect(status).toBe('process-warning');
+        set(fromGenes.getFailed, []);
+        set(fromGenes.getLoaded, [...targetGenes, first, last]);
+        expect(status).toBe('process-success');
+      } finally {
+        subscription.unsubscribe();
+      }
+    });
+
+    it('reports failed cross-source endpoints when the macro viewer requests all targets', () => {
+      set(fromGenes.getFailed, [first, last]);
+      const status = service
+        .getMacroBlockPositionProcess([reference])
+        .pipe(switchMap((process) => process.status));
+      expect(settled(status)).toBe('process-error');
+    });
+  });
 
   describe('_getQueryGeneProcessStatus (aggregates subprocess streams)', () => {
     const status = (word: string): ProcessStatusStream =>
