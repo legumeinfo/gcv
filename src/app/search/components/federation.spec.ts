@@ -214,16 +214,15 @@ describe('federated navigation', () => {
         '/gene;lis=shared;lis_fam3=shared',
       );
       const page = harness.routeNativeElement;
-      expect(page.querySelector('.source-notice').textContent).toContain(
-        'LIS (legfed_v1_0) · LIS_FAM3 (Legume.fam3)',
-      );
+      expect(page.querySelector('.source-notice')).toBeNull();
       const http = TestBed.inject(HttpTestingController);
       function loadSource(s: Server) {
+        const family = s.familyBase + '.test';
         http.expectOne(s.genes.url).flush({
           genes: [
             {
               name: 'shared',
-              family: 'F',
+              family,
               strand: 1,
               fmin: 10,
               fmax: 20,
@@ -235,22 +234,32 @@ describe('federated navigation', () => {
           chromosome: {
             length: 100,
             genes: ['shared'],
-            families: ['F'],
+            families: [family],
             genus: 'Glycine',
             species: 'max',
           },
         });
       }
-      const finishSearches = () => {
-        for (const request of http.match((req) =>
-          req.url.endsWith('/microSearch'),
-        )) {
-          if (!request.cancelled) request.flush({ tracks: [] });
+      const finishSearches = (expected: Server[]) => {
+        const requests = http
+          .match((req) => req.url.endsWith('/microSearch'))
+          .filter((req) => !req.cancelled);
+        expect(requests.map((req) => req.request.url).sort()).toEqual(
+          expected.map((s) => s.microSearch.url).sort(),
+        );
+        for (const request of requests) {
+          const source = expected.find(
+            (s) => s.microSearch.url === request.request.url,
+          );
+          expect(request.request.body.query).toEqual([
+            source.familyBase + '.test',
+          ]);
+          request.flush({ tracks: [] });
         }
       };
       loadSource(config.servers[0]);
       loadSource(config.servers[2]);
-      finishSearches();
+      finishSearches(config.servers);
       harness.detectChanges();
       const titles = Array.from(
         page.querySelectorAll<HTMLElement>('.lm_tab'),
@@ -260,7 +269,7 @@ describe('federated navigation', () => {
       expect(titles).toContain('Micro Synteny Cluster 1 · Legume.fam3');
       await harness.navigateByUrl('/gene;lis=shared');
       loadSource(config.servers[0]);
-      finishSearches();
+      finishSearches(config.servers.slice(0, 2));
       harness.detectChanges();
       expect(
         harness.routeNativeElement.querySelector('.source-notice'),
@@ -271,6 +280,14 @@ describe('federated navigation', () => {
 
       http.verify({ ignoreCancelled: true });
       expect(tab?.title).toBe('Micro Synteny Cluster 0');
+
+      await harness.navigateByUrl('/gene;retired=shared');
+      expect(
+        harness.routeNativeElement
+          .querySelector('.source-notice')
+          ?.textContent.trim(),
+      ).toBe('Unavailable sources: retired');
+      http.verify({ ignoreCancelled: true });
     } finally {
       globalThis.ResizeObserver = observer;
       config.macroLegend = legend;

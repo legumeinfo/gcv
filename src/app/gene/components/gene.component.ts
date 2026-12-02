@@ -1,7 +1,5 @@
 import {
   comparisonSources,
-  familyBaseLabel,
-  queryFamilyGroups,
   sourceParamParsers,
 } from '@gcv/core/models/params/source.model';
 // Angular
@@ -58,20 +56,11 @@ export class GeneComponent implements AfterViewInit, OnDestroy {
       const skipped = requested.filter(
         (id) => ids.includes(id) && !eligible.includes(id),
       );
-      const groups = queryFamilyGroups(references);
       return [
         unavailable.length
           ? 'Unavailable sources: ' + unavailable.join(', ')
           : '',
         skipped.length ? 'Different family base: ' + skipped.join(', ') : '',
-        groups.size > 1
-          ? 'Genes are compared within each family base. ' +
-            Array.from(
-              groups,
-              ([base, names]) =>
-                `${names.join(', ')} (${familyBaseLabel(base)})`,
-            ).join(' · ')
-          : '',
       ]
         .filter(Boolean)
         .join(' · ');

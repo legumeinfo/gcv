@@ -1,7 +1,7 @@
 import {
   comparisonSources,
   familyBaseLabel,
-  queryFamilyGroups,
+  queryFamilyBases,
   sourceOverride,
   sourceParamParsers,
 } from '@gcv/core/models/params/source.model';
@@ -154,11 +154,11 @@ export class SearchComponent implements OnInit {
   }
 
   private updateComparisonToast(): void {
-    const groups = queryFamilyGroups(Object.keys(this.model.selectedGenes));
-    if (groups.size !== this.selectedBases.length) {
-      this.showComparisonToast = groups.size > 1;
+    const bases = queryFamilyBases(Object.keys(this.model.selectedGenes));
+    if (bases.size !== this.selectedBases.length) {
+      this.showComparisonToast = bases.size > 1;
     }
-    this.selectedBases = Array.from(groups.keys(), familyBaseLabel);
+    this.selectedBases = Array.from(bases, familyBaseLabel);
   }
 
   getServerName(id: string): string {

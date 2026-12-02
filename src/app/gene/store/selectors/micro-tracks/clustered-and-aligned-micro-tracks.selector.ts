@@ -2,7 +2,7 @@ import { selectRouteParams } from '@gcv/store/selectors/router';
 import {
   familyBase,
   familyBaseLabel,
-  queryFamilyGroups,
+  queryFamilyBases,
 } from '@gcv/core/models/params/source.model';
 // NgRx
 import { createSelector, createSelectorFactory } from '@ngrx/store';
@@ -112,7 +112,7 @@ export const getSelectedMicroTracksForCluster = (id: number) =>
 
 const selectMixedFamilyBases = createSelector(
   selectRouteParams,
-  (matrix) => queryFamilyGroups(Object.keys(matrix)).size > 1,
+  (matrix) => queryFamilyBases(Object.keys(matrix)).size > 1,
 );
 
 // A new set of tracks rebuilds the layout even when its cluster IDs repeat.
