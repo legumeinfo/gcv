@@ -58,11 +58,13 @@ describe('macroSyntenyReport', () => {
   const genes = new Map([gene('g0', 100, 150), gene('g3', 400, 450)]);
 
   it('summarizes coverage and depth per target species', () => {
-    const report = macroSyntenyReport(query, blocks, genes, 10);
-    expect(report.summary).toEqual({
+    const report = macroSyntenyReport(query, blocks, genes, 10, {
+      lis: 'loaded',
+    });
+    expect(report.summary).toMatchObject({
       targets: 3,
       blocks: 3,
-      bySpecies: [
+      bySource: [
         {
           genus: 'Phaseolus',
           species: 'vulgaris',
@@ -83,8 +85,100 @@ describe('macroSyntenyReport', () => {
     });
   });
 
+  const chr = 'phavu.G19833.gnm2.Pv01';
+  const original = target(chr, 'vulgaris', [
+    { i: 0, j: 3 },
+    { i: 2, j: 3 },
+  ]);
+  const mirror = {
+    ...original,
+    chromosomeSource: 'phaseolus',
+    blocks: [...original.blocks].reverse(),
+  };
+  const complete = { lis: 'loaded', phaseolus: 'loaded' } as const;
+  it('counts mirrored calls once, retains true overlaps within a source and leaves details source-qualified', () => {
+    const report = macroSyntenyReport(
+      query,
+      [original, mirror],
+      genes,
+      1,
+      complete,
+    );
+    expect(report.summary).toMatchObject({
+      targets: 2,
+      blocks: 4,
+      bySpecies: [{ meanDepth: 1.5 }],
+      byAssembly: [
+        {
+          assembly: 'phavu.G19833.gnm2',
+          distinctBlocks: 2,
+          queryGenesCovered: 4,
+          meanDepth: 1.5,
+        },
+      ],
+      bySource: [
+        { source: 'lis', meanDepth: 1.5 },
+        { source: 'phaseolus', meanDepth: 1.5 },
+      ],
+    });
+    expect(report.targets).toHaveLength(1);
+    expect(report.truncated).toBe(true);
+  });
+
+  it.each(['i', 'j', 'orientation', 'fmin', 'fmax', 'multiplicity'])(
+    'withholds combined depth for discordant %s',
+    (field) => {
+      const blocks = mirror.blocks.map((b) => ({ ...b }));
+      if (field === 'multiplicity') blocks.push(blocks[0]);
+      else
+        Object.assign(blocks[0], {
+          [field]: field === 'orientation' ? '-' : 1,
+        });
+      const report = macroSyntenyReport(
+        query,
+        [original, { ...mirror, blocks }],
+        genes,
+        10,
+        complete,
+      );
+      expect(report.summary.byAssembly[0]).toMatchObject({
+        meanDepth: null,
+        reason: 'conflicting blocks',
+      });
+    },
+  );
+
+  it('separates assemblies and reports incomplete or unidentified depth', () => {
+    const report = macroSyntenyReport(
+      query,
+      [original, { ...mirror, chromosome: chr.replace('gnm2', 'gnm1') }],
+      genes,
+      10,
+      complete,
+    );
+    expect(report.summary.byAssembly.map((a) => a.meanDepth)).toEqual([
+      1.5, 1.5,
+    ]);
+    expect(report.summary.bySpecies[0]).toMatchObject({
+      meanDepth: null,
+      reason: 'multiple assemblies',
+    });
+    expect(
+      macroSyntenyReport(query, [original], genes, 10, {
+        ...complete,
+        phaseolus: 'failed',
+      }).summary.byAssembly[0],
+    ).toMatchObject({ meanDepth: null, reason: 'incomplete search' });
+    expect(
+      macroSyntenyReport(query, blocks, genes, 10, complete).summary
+        .bySpecies[0],
+    ).toMatchObject({ meanDepth: null, reason: 'unknown assembly' });
+  });
+
   it('reports block spans on the query and the target', () => {
-    const [first] = macroSyntenyReport(query, blocks, genes, 10).targets;
+    const [first] = macroSyntenyReport(query, blocks, genes, 10, {
+      lis: 'loaded',
+    }).targets;
     expect(first.blocks).toEqual([
       {
         orientation: '+',
@@ -102,12 +196,16 @@ describe('macroSyntenyReport', () => {
   });
 
   it('leaves out query coordinates whose genes are not loaded', () => {
-    const report = macroSyntenyReport(query, blocks, genes, 10);
+    const report = macroSyntenyReport(query, blocks, genes, 10, {
+      lis: 'loaded',
+    });
     expect(report.targets[2].blocks[0].query.fmin).toBeUndefined();
   });
 
   it('truncates targets but counts them all', () => {
-    const report = macroSyntenyReport(query, blocks, genes, 1);
+    const report = macroSyntenyReport(query, blocks, genes, 1, {
+      lis: 'loaded',
+    });
     expect(report.targets.map((t) => t.chromosome)).toEqual(['Pv01']);
     expect(report.truncated).toBe(true);
     expect(report.summary.targets).toBe(3);

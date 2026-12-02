@@ -1,7 +1,11 @@
 // WebMCP tools that read and change the analysis of the gene view. They run
 // in the open gene view's injection context (see webmcp/gene-view.host.ts).
 import { inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
+import { comparisonSources } from '@gcv/core/models/params/source.model';
+import { pairwiseBlocksID } from '@gcv/gene/store/reducers/pairwise-blocks.reducer';
+import { selectPairwiseBlockLoadStates } from '@gcv/gene/services/process.selectors';
+import { BlockSearches } from './macro-depth.report';
 // store
 import * as fromChromosome from '@gcv/gene/store/selectors/chromosome';
 import * as fromParams from '@gcv/gene/store/selectors/params';
@@ -14,11 +18,7 @@ import {
   waitFor,
 } from '@gcv/core/webmcp/webmcp';
 import { Params } from '@gcv/gene/models/params';
-import {
-  PairwiseBlocksService,
-  ParamsService,
-  ProcessService,
-} from '@gcv/gene/services';
+import { PairwiseBlocksService, ParamsService } from '@gcv/gene/services';
 import { ClusterAlignment, sameLocusTracks } from '@gcv/gene/alignment';
 import { clusterAlignmentTsv, syntenicCounterparts } from './alignment.report';
 import { blockEndpointGenes, macroSyntenyReport } from './blocks.report';
@@ -459,7 +459,7 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
   name: 'get_macrosynteny_blocks',
   title: 'Get macro-synteny blocks',
   description:
-    "Computes the macro-synteny blocks between a query chromosome and every target chromosome in the selected data sources, using the view's block parameters, filter and order. Each block reports its orientation, its span on the query chromosome (genes and coordinates) and on the target. A per-species summary gives how many query genes the species' blocks cover and how many times over; a depth above 1 can indicate a duplication, and depends on the block parameters.",
+    "Computes the macro-synteny blocks between a query chromosome and every target chromosome in the selected data sources, using the view's block parameters, filter and order. Each block reports its orientation, its span on the query chromosome (genes and coordinates) and on the target. bySource reports the observed depth per source and assembly. byAssembly counts identical block sets on a shared chromosome once. Combined meanDepth is null for incomplete searches, unresolved identity or conflicting calls. bySpecies supplies depth only for a single resolved assembly.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -491,7 +491,9 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
     const context = viewContext();
     const { store } = context;
     const blocksService = inject(PairwiseBlocksService);
-    const processService = inject(ProcessService);
+    const requested = await firstValueFrom(
+      store.select(fromParams.selectRequestedSources),
+    );
     await settledView(context, signal);
     let chromosomes = await firstValueFrom(
       store.select(fromChromosome.getSelectedChromosomes),
@@ -522,16 +524,38 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
         sources,
         blockParams,
       );
-      const process = await firstValueFrom(
-        processService.getMacroBlockProcess([
-          { name: c.name, source: c.source },
-        ]),
+      const eligible = comparisonSources([c.source]);
+      const selected = comparisonSources([c.source], sources);
+      const searches$ = store.select(selectPairwiseBlockLoadStates).pipe(
+        map(([, loaded, failed]): BlockSearches => {
+          const successes = new Set(loaded.map((id) => pairwiseBlocksID(id)));
+          const failures = new Set(failed.map((id) => pairwiseBlocksID(id)));
+          return Object.fromEntries(
+            selected.map((source) => {
+              const id = pairwiseBlocksID(c.source, c.name, source);
+              return [
+                source,
+                successes.has(id)
+                  ? 'loaded'
+                  : failures.has(id)
+                    ? 'failed'
+                    : 'pending',
+              ];
+            }),
+          );
+        }),
       );
       const loaded = await waitFor(
-        process.status,
-        (s) => s.word !== 'process-running' && s.word !== 'process-waiting',
+        searches$,
+        (states) => Object.values(states).every((s) => s !== 'pending'),
         { signal, timeoutMs: 2 * SETTLE_TIMEOUT_MS },
       );
+      const searches = loaded.timedOut
+        ? await firstValueFrom(searches$)
+        : loaded.value;
+      for (const s of selected)
+        if (searches[s] === 'pending') searches[s] = 'timedOut';
+      const outcomes = Object.values(searches);
       let blocks = await firstValueFrom(blocks$);
       if (targetFilter !== undefined && targetFilter !== '') {
         const text = targetFilter.toLowerCase();
@@ -548,10 +572,24 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
         signal,
       );
       reports.push({
-        ...macroSyntenyReport(c, blocks, genes, maxTargets),
-        loadStatus: loaded.timedOut
-          ? 'timed out; blocks may be incomplete'
-          : loaded.value.word.replace('process-', ''),
+        ...macroSyntenyReport(c, blocks, genes, maxTargets, searches),
+        coverage: {
+          requestedSources: requested ?? sources,
+          eligibleSources: eligible,
+          ineligibleSources: (requested ?? sources).filter(
+            (s) => !eligible.includes(s),
+          ),
+          searches,
+        },
+        loadStatus: !selected.length
+          ? 'unsearched'
+          : outcomes.includes('timedOut')
+            ? 'timedOut'
+            : outcomes.every((s) => s === 'loaded')
+              ? 'success'
+              : outcomes.some((s) => s === 'loaded')
+                ? 'warning'
+                : 'error',
       });
     }
     return {

@@ -155,7 +155,7 @@ export const RECIPES = [
     question:
       'Has the region been duplicated (whole-genome or segmental duplication)?',
     steps:
-      "Several result tracks from one genome in a cluster suggest duplicates. get_macrosynteny_blocks reports, per species, how many query genes its blocks cover and how many blocks cover each on average (meanDepth). In another genome a depth near 2 suggests the region was duplicated there; in the query's own genome, the query region matching itself adds 1. Fractionation after a polyploidy leaves old copies sharing few genes, so at the default settings these counts are a lower bound: widen neighbors and intermediate, as for a region the view misses, before concluding how many copies a genome has.",
+      "Several result tracks from one genome in a cluster suggest duplicates. Use get_macrosynteny_blocks.byAssembly (under each chromosome’s summary) to compare depth within an identified assembly. meanDepth is the average number of blocks over covered query genes. Mirrored calls count once. A null combined depth means the evidence cannot support an estimate. Raw source counts remain available. In another genome a depth near 2 suggests the region was duplicated there; in the query's own genome, the query region matching itself adds 1. Fractionation after a polyploidy leaves old copies sharing few genes, so at the default settings these counts are a lower bound: widen neighbors and intermediate, as for a region the view misses, before concluding how many copies a genome has.",
   },
   {
     question: 'Has a gene family expanded, contracted or formed tandem arrays?',
