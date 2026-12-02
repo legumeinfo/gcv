@@ -17,6 +17,7 @@ import {
 } from '@gcv/core/webmcp/webmcp';
 import { Plot } from '@gcv/gene/models';
 import { GeneService, RegionService } from '@gcv/gene/services';
+import { searchCoverage } from './view-state';
 import { familySummary } from './families.report';
 import { familyBase as baseForSource } from '@gcv/core/models/params/source.model';
 import {
@@ -115,6 +116,16 @@ const getGeneDetails = defineGcvWebMcpTool({
     );
     const record = genes.get(geneID(name, geneSource));
     if (record === undefined) {
+      const state = await firstValueFrom(context.store.select(selectGeneState));
+      if (
+        !state.failed.some(
+          (g) => g.name === name && g.source === geneSource && g.notFound,
+        )
+      ) {
+        throw new WebMcpToolError(
+          `Could not verify ${name} in ${server.name}. Retry the lookup.`,
+        );
+      }
       throw new WebMcpToolError(
         `${server.name} has no gene ${name}. Call search_genes_and_regions to find its exact name.`,
       );
@@ -189,7 +200,7 @@ const getFamilySummary = defineGcvWebMcpTool({
   annotations: { readOnlyHint: true },
   execute: async (args, { signal }) => {
     const context = viewContext();
-    await settledView(context, signal);
+    const view = await settledView(context, signal);
     const { queryTracks, tracks } = await viewTracks(context);
     if (args.cluster !== undefined) checkCluster(tracks, args.cluster);
     const omitted = await firstValueFrom(
@@ -210,6 +221,7 @@ const getFamilySummary = defineGcvWebMcpTool({
     );
     return {
       url: context.url(),
+      coverage: searchCoverage(view, args.cluster),
       ...familySummary(
         tracks,
         queryTracks,

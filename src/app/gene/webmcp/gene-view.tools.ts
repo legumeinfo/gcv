@@ -33,7 +33,12 @@ import {
 } from './gene-view.context';
 import { matchGeneName } from './lookup';
 import { parameterSchemas, validateParameterUpdate } from './parameters';
-import { currentGeneView, waitForSettledGeneView } from './view-state';
+import {
+  currentGeneView,
+  waitForSettledGeneView,
+  fullySearchedSources,
+  searchCoverage,
+} from './view-state';
 
 // keeps a cluster's query tracks and its first maxTracks result tracks
 function limitTracks(cluster: ClusterAlignment, maxTracks: number) {
@@ -80,7 +85,7 @@ const getViewStatus = defineGcvWebMcpTool({
           timeoutMs: timeoutSeconds * 1000,
         })
       : await currentGeneView(store);
-    return { url: url(), ...summary };
+    return { url: url(), ...summary, coverage: searchCoverage(summary) };
   },
 });
 
@@ -190,20 +195,29 @@ const setViewParameters = () =>
         params,
         signal,
       );
+      const beforeSources = fullySearchedSources(settledBefore);
+      const afterSources = fullySearchedSources(view);
       const tracks = trackChanges(
         before,
         await alignments(context, signal),
         MAX_CHANGED_TRACKS,
+        new Set(beforeSources.filter((s) => afterSources.includes(s))),
       );
       // a view that hadn't finished loading compares incomplete track lists
-      const incomplete = settledBefore.timedOut || view.timedOut;
+      const incomplete =
+        settledBefore.status !== 'ready' ||
+        view.status !== 'ready' ||
+        beforeSources.length !== afterSources.length ||
+        beforeSources.some((s) => !afterSources.includes(s));
       return {
         changed,
         url: url(),
+        beforeCoverage: searchCoverage(settledBefore),
+        afterCoverage: searchCoverage(view),
         tracks: incomplete
           ? {
               ...tracks,
-              note: 'The view had not finished loading before or after the change, so some tracks may be missing from this comparison.',
+              note: 'Added and removed tracks are reported only for sources successfully searched in both views.',
             }
           : tracks,
         view,
@@ -254,7 +268,7 @@ const compareParameterSets = () =>
           `Nothing was run. set${i + 1}:`,
         ),
       );
-      await settledView(context, signal);
+      const original = await settledView(context, signal);
       const current: Params = await firstValueFrom(
         store.select(fromParams.getParams),
       );
@@ -267,6 +281,7 @@ const compareParameterSets = () =>
       const views = [
         {
           label: 'current',
+          completedSources: fullySearchedSources(original),
           url: url(),
           clusters: await alignments(context, signal),
         },
@@ -282,9 +297,15 @@ const compareParameterSets = () =>
             signal,
           );
           const clusters = await alignments(context, signal);
-          views.push({ label, url: url(), clusters });
+          views.push({
+            label,
+            url: url(),
+            clusters,
+            completedSources: fullySearchedSources(view),
+          });
           runs.push({
             label,
+            coverage: searchCoverage(view),
             changed: parameterChanges(current, update),
             url: url(),
             resultTracks: resultTrackCount(clusters),
@@ -305,6 +326,7 @@ const compareParameterSets = () =>
       return {
         current: {
           url: views[0].url,
+          coverage: searchCoverage(original),
           resultTracks: resultTrackCount(views[0].clusters),
         },
         runs,
@@ -347,16 +369,23 @@ const getMicrosyntenyAlignment = defineGcvWebMcpTool({
     { signal },
   ) => {
     const context = viewContext();
-    await settledView(context, signal);
+    const view = await settledView(context, signal);
     const clusters = await alignments(context, signal, cluster);
     const limited = clusters.map((c) => limitTracks(c, maxTracks));
     if (format === 'tsv') {
+      const coverage = searchCoverage(view, cluster);
+      if (coverage.status !== 'ready')
+        throw new WebMcpToolError(
+          'Search incomplete. Use summary or genes format for the available alignment and its coverage: ' +
+            JSON.stringify(coverage),
+        );
       return limited
         .map(({ cluster }) => clusterAlignmentTsv(cluster))
         .join('\n\n');
     }
     return {
       url: context.url(),
+      coverage: searchCoverage(view, cluster),
       clusters: limited.map(({ cluster, omittedResultTracks }) => ({
         cluster: cluster.cluster,
         consensus: cluster.consensus,
@@ -395,7 +424,7 @@ const findSyntenicCounterparts = defineGcvWebMcpTool({
   annotations: { readOnlyHint: true },
   execute: async ({ gene, source }, { signal }) => {
     const context = viewContext();
-    await settledView(context, signal);
+    const view = await settledView(context, signal);
     const clusters = await alignments(context, signal);
     const names = new Set(
       clusters.flatMap((c) =>
@@ -418,6 +447,7 @@ const findSyntenicCounterparts = defineGcvWebMcpTool({
       gene: name,
       url: context.url(),
       occurrences,
+      coverage: searchCoverage(view),
       note: occurrences.some((o) => o.column === null)
         ? 'An occurrence with column null has no positional counterparts there: it was inserted between consensus columns (insertedAfter) or lies outside the alignment.'
         : undefined,

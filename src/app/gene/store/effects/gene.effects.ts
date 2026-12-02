@@ -90,7 +90,7 @@ export class GeneEffects {
               (n) => !successNames.has(n),
             );
             if (failedNames.length > 0) {
-              const payload = { names: failedNames, source };
+              const payload = { names: failedNames, source, notFound: true };
               const failureAction = geneActions.getFailure(payload);
               actions.push(failureAction);
             }
@@ -98,7 +98,9 @@ export class GeneEffects {
             actions.push(successAction);
             return actions;
           }),
-          catchError((error) => of(geneActions.getFailure({ names, source }))),
+          catchError((error) =>
+            of(geneActions.getFailure({ names: filteredNames, source })),
+          ),
         );
       }),
     );

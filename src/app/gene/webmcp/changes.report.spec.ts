@@ -61,6 +61,26 @@ describe('trackChanges', () => {
     });
   });
 
+  it('keeps untested regions out of gains and losses and names the untested run', () => {
+    const before = view([track({ name: 'Chr01', genes: ['a'] })]);
+    const after = view([track({ name: 'Chr02', genes: ['b'] })]);
+    expect(trackChanges(before, after, 10, new Set())).toMatchObject({
+      kept: 0,
+      removed: [],
+      added: [],
+      untested: { before: 1, after: 1 },
+    });
+    expect(
+      regionPresence(
+        [
+          { label: 'before', clusters: before, completedSources: ['lis'] },
+          { label: 'after', clusters: [], completedSources: [] },
+        ],
+        10,
+      ).regions[0],
+    ).toMatchObject({ foundIn: ['before'], untestedIn: ['after'] });
+  });
+
   it('reports regions found or lost, with their support', () => {
     const genes = new Map<string, Gene>([
       [

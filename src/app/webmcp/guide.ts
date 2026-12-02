@@ -132,7 +132,7 @@ export const CONCEPTS = [
   'Genes of one family share a color. Families with one gene in the view are drawn white; genes without a family (orphans) are drawn white with a dashed outline.',
   'Macro-synteny blocks relate a query chromosome to the chromosomes of every genome in the selected sources.',
   "Dot plots pair same-family genes between a track and the query: 'local' against the query track, 'global' against the whole query chromosome.",
-  "Tools that read the view wait for it to finish loading. A search that fails leaves the view 'partial'; get_view_status lists the issues.",
+  'Check coverage for each cluster and source. A completed search with zero matches differs from an unsearched cluster, a failed request or a timeout. Parameter comparisons identify untested regions.',
   'Large results are truncated (maxTracks, maxTargets, maxFamilies, maxPairs) and say how much was left out.',
   'A data source can hold one genome in several assemblies or annotations, and each shows a locus as its own track: tracks of one species and strain are not separate copies until you have ruled that out. get_microsynteny_alignment lists the pairs that may be one locus (possibleSameLocus).',
   'A tool that fails returns {"error": message} as its result; the message says what went wrong and how to recover.',

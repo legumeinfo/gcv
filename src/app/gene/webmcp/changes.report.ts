@@ -30,6 +30,7 @@ export type TrackChanges = {
   kept: number;
   added: ChangedTrack[];
   removed: ChangedTrack[];
+  untested?: { before: number; after: number };
   omittedAdded: number;
   omittedRemoved: number;
 };
@@ -96,15 +97,26 @@ export function trackChanges(
   before: ClusterAlignment[],
   after: ClusterAlignment[],
   maxTracks: number,
+  comparableSources?: Set<string>,
 ): TrackChanges {
   const old = resultTracks(before);
   const now = resultTracks(after);
-  const added = unmatched(now, old);
-  const removed = unmatched(old, now);
+  const comparable = (r: ResultTrack) =>
+    !comparableSources || comparableSources.has(r.track.source);
+  const unmatchedNow = unmatched(now, old);
+  const added = unmatchedNow.filter(comparable);
+  const unmatchedOld = unmatched(old, now);
+  const removed = unmatchedOld.filter(comparable);
   return {
+    ...(comparableSources && {
+      untested: {
+        before: unmatchedOld.length - removed.length,
+        after: unmatchedNow.length - added.length,
+      },
+    }),
     before: old.length,
     after: now.length,
-    kept: now.length - added.length,
+    kept: now.length - unmatchedNow.length,
     added: added.slice(0, maxTracks).map(changedTrack),
     removed: removed.slice(0, maxTracks).map(changedTrack),
     omittedAdded: Math.max(0, added.length - maxTracks),
@@ -121,6 +133,7 @@ export type RegionPresence = {
   fmax?: number;
   // the labels of the views that found the region, in view order
   foundIn: string[];
+  untestedIn?: string[];
   // per view that found it, its best-supported track there
   support: Record<string, TrackSupport & { score: number }>;
 };
@@ -136,7 +149,11 @@ export type PresenceReport = {
 // across views. Regions found by more views come first, then the better
 // supported.
 export function regionPresence(
-  views: { label: string; clusters: ClusterAlignment[] }[],
+  views: {
+    label: string;
+    clusters: ClusterAlignment[];
+    completedSources?: string[];
+  }[],
   maxRegions: number,
 ): PresenceReport {
   const tracks = views.flatMap(({ label, clusters }) =>
@@ -190,6 +207,13 @@ export function regionPresence(
         order.filter((label) => label in support).map((l) => [l, support[l]]),
       ),
     };
+    const untested = views.filter(
+      (v) =>
+        !(v.label in support) &&
+        v.completedSources &&
+        !v.completedSources.includes(track.source),
+    );
+    if (untested.length) presence.untestedIn = untested.map((v) => v.label);
     if (located.length > 0) {
       presence.fmin = Math.min(...located.map((t) => t.fmin));
       presence.fmax = Math.max(...located.map((t) => t.fmax));

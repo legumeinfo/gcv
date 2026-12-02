@@ -37,6 +37,7 @@ import {
   queryParamMembers,
   SourceParams,
   sourceParamMembers,
+  sourceParamParsers,
 } from '@gcv/gene/models/params';
 
 import {
@@ -44,6 +45,14 @@ import {
   configuredSources,
 } from '@gcv/core/models/params/source.model';
 import { AppConfig } from '@gcv/core/models';
+
+export const selectRequestedSources = createSelector(
+  selectQueryParams,
+  (query) =>
+    query.sources === undefined
+      ? undefined
+      : sourceParamParsers.sources(query.sources),
+);
 
 export const getParams = createSelectorFactory(memoizeObject)(
   selectQueryParams,

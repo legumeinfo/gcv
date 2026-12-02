@@ -31,11 +31,13 @@ import { Params, SourceParams } from '@gcv/gene/models/params';
 
 export type LoadStatus = 'loaded' | 'failed' | 'loading' | 'pending';
 
-export type ViewStatus = 'empty' | 'loading' | 'ready' | 'partial' | 'error';
+export type ViewStatus =
+  'empty' | 'loading' | 'ready' | 'partial' | 'unsearched' | 'error';
 
 type LoadStates<T> = readonly [T[], T[], T[]]; // [loading, loaded, failed]
 
 export type GeneViewInputs = {
+  requestedSources?: string[];
   selectedGeneIDs: GeneID[];
   geneLoadStates: LoadStates<GeneID>;
   chromosomeIDs: TrackID[];
@@ -50,6 +52,8 @@ export type GeneViewSummary = {
   status: ViewStatus;
   settled: boolean;
   queryGenes: { name: string; source: string; status: LoadStatus }[];
+  chromosomes: (TrackID & { status: LoadStatus })[];
+  requestedSources: string[];
   clusters: {
     cluster: number;
     consensusLength: number;
@@ -62,7 +66,10 @@ export type GeneViewSummary = {
       lastGene: string;
       genes: number;
     }[];
+    searchStatus: 'unsearched' | 'loading' | 'complete' | 'partial' | 'failed';
     searches: Record<string, LoadStatus>;
+    eligibleSources: string[];
+    ineligibleSources: string[];
     resultTracks: number;
     resultAlignments: number;
   }[];
@@ -79,6 +86,7 @@ export const selectGeneViewInputs = createSelector(
   fromMicroTracks.getAllClusteredAndAlignedMicroTracks,
   selectMicroTrackLoadStates,
   fromParams.getParams,
+  fromParams.selectRequestedSources,
   (
     selectedGeneIDs,
     geneLoadStates,
@@ -88,7 +96,9 @@ export const selectGeneViewInputs = createSelector(
     tracks,
     microTrackLoadStates,
     params,
+    requestedSources,
   ): GeneViewInputs => ({
+    requestedSources,
     selectedGeneIDs,
     geneLoadStates,
     chromosomeIDs,
@@ -147,7 +157,7 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
     queryGenes.every((g) => done(g.status)) &&
     chromosomes.every((c) => done(c.status));
   // clusters exist only once the query genes and chromosomes have loaded
-  const searchStatus = statusFactory(
+  const sourceStatus = statusFactory(
     inputs.microTrackLoadStates,
     partialMicroTrackID,
   );
@@ -170,11 +180,30 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
       queryTracks.map((t) => t.source),
       (params as SourceParams).sources,
     ).forEach((source) => {
-      searches[source] = searchStatus(partialMicroTrackID(cluster, source));
+      searches[source] = sourceStatus(partialMicroTrackID(cluster, source));
       if (searches[source] === 'failed') {
         issues.push(`The ${source} search for cluster ${cluster} failed`);
       }
     });
+    const eligibleSources = comparisonSources(queryTracks.map((t) => t.source));
+    const outcomes = Object.values(searches);
+    const searchStatus: GeneViewSummary['clusters'][number]['searchStatus'] =
+      !outcomes.length
+        ? 'unsearched'
+        : !outcomes.every(done)
+          ? 'loading'
+          : outcomes.every((s) => s === 'failed')
+            ? 'failed'
+            : outcomes.includes('failed')
+              ? 'partial'
+              : 'complete';
+    const ineligibleSources = (inputs.requestedSources ?? []).filter(
+      (s) => !eligibleSources.includes(s),
+    );
+    if (!Object.keys(searches).length)
+      issues.push(
+        `Cluster ${cluster} was not searched. Eligible sources: ${eligibleSources.join(', ')}.`,
+      );
     const results = tracks.filter(
       (t) => t.cluster === cluster && !queryTrackSet.has(t),
     );
@@ -182,7 +211,10 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
       cluster,
       consensusLength: (query.consensuses[cluster] ?? []).length,
       queryTracks,
+      searchStatus,
       searches,
+      eligibleSources,
+      ineligibleSources,
       resultTracks: new Set(results.map((t) => microTrackID(t))).size,
       resultAlignments: results.length,
     };
@@ -201,6 +233,8 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
     status = 'loading';
   } else if (clusters.length === 0) {
     status = 'error';
+  } else if (clusters.every((c) => !Object.keys(c.searches).length)) {
+    status = 'unsearched';
   } else {
     status = issues.length > 0 ? 'partial' : 'ready';
   }
@@ -208,10 +242,59 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
     status,
     settled,
     queryGenes,
+    chromosomes,
+    requestedSources:
+      inputs.requestedSources ?? (params as SourceParams).sources,
     clusters,
     issues,
     parameters: params,
   };
+}
+
+// A source can be absent from a run because no search for it completed.
+export function searchCoverage(
+  view: GeneViewSummary & { timedOut?: boolean },
+  cluster?: number,
+) {
+  return {
+    requestedSources: view.requestedSources,
+    status: view.status,
+    issues: view.issues,
+    timedOut: view.timedOut ?? false,
+    clusters: view.clusters
+      .filter((c) => cluster === undefined || cluster === c.cluster)
+      .map((c) => ({
+        cluster: c.cluster,
+        searchStatus:
+          view.timedOut && c.searchStatus === 'loading'
+            ? 'timedOut'
+            : c.searchStatus,
+        eligibleSources: c.eligibleSources,
+        ineligibleSources: c.ineligibleSources,
+        searches: Object.fromEntries(
+          Object.entries(c.searches).map(([s, outcome]) => [
+            s,
+            view.timedOut && !done(outcome) ? 'timedOut' : outcome,
+          ]),
+        ),
+      })),
+  };
+}
+
+export function fullySearchedSources(view: GeneViewSummary): string[] {
+  if (
+    view.queryGenes.some((g) => g.status !== 'loaded') ||
+    view.chromosomes.some((c) => c.status !== 'loaded')
+  )
+    return [];
+  const sources = new Set(
+    view.clusters.flatMap((c) => Object.keys(c.searches)),
+  );
+  return [...sources].filter((s) =>
+    view.clusters
+      .filter((c) => c.eligibleSources.includes(s) || s in c.searches)
+      .every((c) => c.searches[s] === 'loaded'),
+  );
 }
 
 // the gene module registers its feature state when it first loads

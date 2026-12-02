@@ -24,7 +24,9 @@ export const getSuccess = createAction(
 
 export const getFailure = createAction(
   GET_FAILURE,
-  (payload: { names: string[]; source: string }) => ({ payload }),
+  (payload: { names: string[]; source: string; notFound?: boolean }) => ({
+    payload,
+  }),
 );
 
 const _all = union({ clear, get, getSuccess, getFailure });

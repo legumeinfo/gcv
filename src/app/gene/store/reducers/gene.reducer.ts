@@ -36,7 +36,7 @@ const adapter = createEntityAdapter<Gene>({
 });
 
 export interface State extends EntityState<Gene> {
-  failed: GeneID[];
+  failed: (GeneID & { notFound?: boolean })[];
   loaded: GeneID[];
   loading: (GeneID & ActionID)[];
 }
@@ -109,8 +109,12 @@ export function reducer(
       });
     }
     case geneActions.GET_FAILURE: {
-      const { source, names } = action.payload;
-      let targetIDs = names.map((name) => ({ name, source }));
+      const { source, names, notFound } = action.payload;
+      let targetIDs = names.map((name) => ({
+        name,
+        source,
+        ...(notFound && { notFound }),
+      }));
       // remove IDs from loading
       const loading = idArrayLeftDifference(state.loading, targetIDs);
       // add IDs to failed

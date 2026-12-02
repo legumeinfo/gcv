@@ -1,7 +1,12 @@
 import { Params } from '@gcv/gene/models/params';
 import { initialState } from '@gcv/gene/store/reducers/params.reducer';
 import { AlignedTrack } from '@gcv/gene/alignment';
-import { GeneViewInputs, summarizeGeneView } from './view-state';
+import {
+  GeneViewInputs,
+  summarizeGeneView,
+  searchCoverage,
+  fullySearchedSources,
+} from './view-state';
 
 const params = { ...initialState, sources: ['lis'] } as Params;
 
@@ -65,7 +70,7 @@ describe('summarizeGeneView', () => {
   it('is ready once every search has finished', () => {
     const summary = summarizeGeneView(inputs());
     expect(summary).toMatchObject({ status: 'ready', settled: true });
-    expect(summary.clusters).toEqual([
+    expect(summary.clusters).toMatchObject([
       {
         cluster: 0,
         consensusLength: 3,
@@ -95,6 +100,45 @@ describe('summarizeGeneView', () => {
     );
     expect(summary).toMatchObject({ status: 'partial', settled: true });
     expect(summary.issues).toEqual(['The lis search for cluster 0 failed']);
+  });
+
+  it('distinguishes an excluded source from a successful empty search', () => {
+    const excluded = summarizeGeneView(
+      inputs({
+        requestedSources: ['other'],
+        params: { ...params, sources: [] },
+        tracks: [queryTrack],
+      }),
+    );
+    expect(searchCoverage(excluded)).toMatchObject({
+      status: 'unsearched',
+      requestedSources: ['other'],
+      clusters: [
+        {
+          searchStatus: 'unsearched',
+          ineligibleSources: ['other'],
+          searches: {},
+        },
+      ],
+    });
+    const empty = summarizeGeneView(inputs({ tracks: [queryTrack] }));
+    expect(empty.clusters[0]).toMatchObject({
+      searchStatus: 'complete',
+      resultTracks: 0,
+    });
+  });
+
+  it('marks unfinished searches on timeout without converting them to absences', () => {
+    const summary = summarizeGeneView(
+      inputs({ microTrackLoadStates: [[], [], []] }),
+    );
+    expect(
+      searchCoverage({ ...summary, timedOut: true }).clusters[0],
+    ).toMatchObject({
+      searchStatus: 'timedOut',
+      searches: { lis: 'timedOut' },
+    });
+    expect(fullySearchedSources(summary)).toEqual([]);
   });
 
   it('is an error when every query gene failed', () => {
