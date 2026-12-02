@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideStore } from '@ngrx/store';
 import { AppConfig, Server } from '@gcv/core/models';
 import {
+  argumentProblems,
   ANNOTATION_KEYWORDS,
   CHECKED_KEYWORDS,
 } from '@gcv/core/webmcp/arguments';
@@ -76,6 +77,22 @@ describe('the app WebMCP tools', () => {
       ),
     );
     expect(unknown).toEqual([]);
+  });
+
+  it('accepts named and unconfigured bases in get_family_summary', async () => {
+    const tool = (await appWebMcpTools()).find(
+      (t) => t.name === 'get_family_summary',
+    );
+    for (const args of [
+      { familyBase: 'Legume.fam3' },
+      { family: 'F', familyBase: null },
+      { family: 'F', cluster: 0 },
+    ]) {
+      expect(argumentProblems(tool.inputSchema, args)).toEqual([]);
+    }
+    expect(argumentProblems(tool.inputSchema, { familyBase: 3 })).toHaveLength(
+      1,
+    );
   });
 
   async function call(name: string, args: unknown): Promise<unknown> {

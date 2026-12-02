@@ -1,4 +1,4 @@
-import { familiesReport, familyMembers } from './families.report';
+import { familiesReport, familySummary } from './families.report';
 import { AlignedTrack } from '@gcv/gene/alignment';
 
 function track(
@@ -29,18 +29,27 @@ const query = track('Gm01', ['fa', 'fb', 'fs']);
 const result = track('Pv01', ['fa', 'fa', 'fb', '', 'fa'], 'vulgaris');
 const colors = { fa: '#7A2719' };
 const color = (f: string) => colors[f] ?? null;
+const options = {
+  omitted: ['fb'],
+  color,
+  baseForSource: (source: string) =>
+    ({ lis: 'legfed_v1_0', glycine: 'legfed_v1_0', lis_fam3: 'Legume.fam3' })[
+      source
+    ],
+};
 
 describe('familiesReport', () => {
   const report = familiesReport(
     [query, result, Object.create(result)],
     [query],
-    { omitted: ['fb'], color },
+    options,
   );
 
   it('counts copies per family across tracks and species', () => {
     const fa = report.familyReports.find((r) => r.family === 'fa');
     expect(fa).toEqual({
       family: 'fa',
+      familyBase: 'legfed_v1_0',
       genes: 4,
       tracks: 2,
       maxCopiesPerTrack: 3,
@@ -78,25 +87,137 @@ describe('familiesReport', () => {
   });
 });
 
-describe('familyMembers', () => {
+describe('familySummary', () => {
   it("lists the family's genes on each track that holds it", () => {
-    expect(familyMembers([query, result], [query], 'fa').tracks).toEqual([
-      {
-        role: 'query',
-        cluster: 0,
-        species: 'Glycine max',
-        chromosome: 'Gm01',
-        source: 'lis',
-        genes: ['Gm01.g0'],
+    expect(
+      familySummary([query, result], [query], options, { family: 'fa' }),
+    ).toMatchObject({
+      tracks: [
+        {
+          role: 'query',
+          cluster: 0,
+          species: 'Glycine max',
+          chromosome: 'Gm01',
+          source: 'lis',
+          genes: ['Gm01.g0'],
+        },
+        {
+          role: 'result',
+          cluster: 0,
+          species: 'Glycine vulgaris',
+          chromosome: 'Pv01',
+          source: 'lis',
+          genes: ['Pv01.g0', 'Pv01.g1', 'Pv01.g4'],
+        },
+      ],
+    });
+  });
+});
+
+describe('a federated family summary', () => {
+  const lis = track('Gm01', ['F', 'S']);
+  const glycine = { ...lis, source: 'glycine', families: ['F', ''] };
+  const fam3 = {
+    ...track('Gm01', ['F', 'F', 'S'], 'max', 1),
+    source: 'lis_fam3',
+  };
+  const tracks = [lis, glycine, fam3];
+  const legacy = { ...lis, source: 'unannotated' };
+  const summary = (args = {}) => familySummary(tracks, [lis], options, args);
+
+  it('groups overlapping source records within a base and separates equal IDs across bases', () => {
+    expect(summary()).toMatchObject({
+      families: 4,
+      tracks: 3,
+      orphans: 1,
+      familyReports: expect.arrayContaining([
+        expect.objectContaining({
+          family: 'F',
+          familyBase: 'legfed_v1_0',
+          genes: 2,
+          tracks: 2,
+          recordsBySource: { lis: 1, glycine: 1 },
+          bySpecies: { 'Glycine max': 2 },
+          tandemArrays: 0,
+          onQueryTrack: true,
+        }),
+        expect.objectContaining({
+          family: 'F',
+          familyBase: 'Legume.fam3',
+          genes: 2,
+          tracks: 1,
+          recordsBySource: { lis_fam3: 2 },
+          tandemArrays: 1,
+          onQueryTrack: false,
+        }),
+      ]),
+      singletons: ['S', 'S'],
+      singletonFamilies: expect.arrayContaining([
+        { family: 'S', familyBase: 'legfed_v1_0' },
+        { family: 'S', familyBase: 'Legume.fam3' },
+      ]),
+    });
+    expect(summary({ maxFamilies: 1 })).toMatchObject({
+      omittedFamilyReports: 1,
+    });
+  });
+
+  it.each(['F', 'S'])(
+    'asks for a base or cluster when %s has multiple meanings',
+    (family) => {
+      expect(() => summary({ family })).toThrow(/Specify familyBase/);
+    },
+  );
+
+  it('limits totals, member tracks and their summary to the requested base', () => {
+    expect(summary({ familyBase: 'Legume.fam3' })).toMatchObject({
+      families: 2,
+      tracks: 1,
+      orphans: 0,
+    });
+    expect(summary({ family: 'F', familyBase: 'Legume.fam3' })).toMatchObject({
+      family: 'F',
+      familyBase: 'Legume.fam3',
+      tracks: [{ source: 'lis_fam3', genes: ['Gm01.g0', 'Gm01.g1'] }],
+      summary: { familyBase: 'Legume.fam3', genes: 2, tracks: 1 },
+    });
+    expect(summary({ family: 'S', familyBase: 'legfed_v1_0' })).toMatchObject({
+      familyBase: 'legfed_v1_0',
+      tracks: [{ source: 'lis' }],
+      summary: { singleton: true },
+    });
+    expect(() => summary({ family: 'F', familyBase: 'unknown' })).toThrow(
+      /No gene.*F/,
+    );
+  });
+
+  it('resolves a bare family ID within its cluster and intersects cluster and base filters', () => {
+    expect(summary({ family: 'F', cluster: 0 })).toMatchObject({
+      familyBase: 'legfed_v1_0',
+      tracks: [
+        { source: 'lis', role: 'query' },
+        { source: 'glycine', role: 'result' },
+      ],
+      summary: { genes: 2 },
+    });
+    expect(() =>
+      summary({ family: 'F', cluster: 0, familyBase: 'Legume.fam3' }),
+    ).toThrow(/cluster 0.*Legume.fam3/);
+  });
+
+  it('distinguishes an unspecified base from every named base and groups legacy sources together', () => {
+    const mixed = [lis, legacy, { ...legacy, source: 'alsoUnannotated' }];
+    expect(
+      familySummary(mixed, [], options, { family: 'F', familyBase: null }),
+    ).toMatchObject({
+      familyBase: null,
+      summary: {
+        genes: 2,
+        recordsBySource: { unannotated: 1, alsoUnannotated: 1 },
       },
-      {
-        role: 'result',
-        cluster: 0,
-        species: 'Glycine vulgaris',
-        chromosome: 'Pv01',
-        source: 'lis',
-        genes: ['Pv01.g0', 'Pv01.g1', 'Pv01.g4'],
-      },
-    ]);
+    });
+    expect(() => familySummary(mixed, [], options, { family: 'F' })).toThrow(
+      /null/,
+    );
   });
 });

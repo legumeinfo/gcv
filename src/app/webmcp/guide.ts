@@ -64,7 +64,7 @@ export const TOOL_GUIDE: ToolGuide[] = [
       },
       {
         name: 'get_family_summary',
-        use: 'Count gene family copies per track and species, and tandem arrays.',
+        use: 'Count gene records per track and species and find tandem arrays within each family base. Pass familyBase or cluster when bases share a family ID.',
       },
       {
         name: 'get_dot_plot_pairs',

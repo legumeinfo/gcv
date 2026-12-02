@@ -11,6 +11,7 @@ import { plotShim } from '@gcv/gene/components/viewers/plot/plot.shim';
 import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
 import { getClusteredSelectedMicroTracks } from '@gcv/gene/store/selectors/micro-tracks/clustered-and-aligned-micro-tracks.selector';
 import { getParams } from '@gcv/gene/store/selectors/params';
+import { familyBase } from '@gcv/core/models/params/source.model';
 import { familiesReport } from '@gcv/gene/webmcp/families.report';
 import { figureCluster } from './cluster';
 import { figureModel } from './model';
@@ -122,6 +123,7 @@ it('counts distinct source records and collapses only fully matching annotated l
     const { familyReports } = familiesReport(tracks, tracks, {
       omitted: [],
       color: () => null,
+      baseForSource: familyBase,
       records: Object.fromEntries(records.map((g) => [geneID(g), g])),
     });
     expect(familyReports[0]).toMatchObject({

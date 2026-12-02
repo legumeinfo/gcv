@@ -17,7 +17,8 @@ import {
 } from '@gcv/core/webmcp/webmcp';
 import { Plot } from '@gcv/gene/models';
 import { GeneService, RegionService } from '@gcv/gene/services';
-import { familiesReport, familyMembers } from './families.report';
+import { familySummary } from './families.report';
+import { familyBase as baseForSource } from '@gcv/core/models/params/source.model';
 import {
   checkCluster,
   settledView,
@@ -27,7 +28,6 @@ import {
 } from './gene-view.context';
 import { matchGeneName, resolveTrack, trackLabel } from './lookup';
 import { dotPlotReport } from './plots.report';
-import { AlignedTrack } from '@gcv/gene/alignment';
 
 type Link = { text: string; href: string };
 
@@ -44,23 +44,6 @@ async function linkouts(
   } catch (error) {
     return { error: error?.message ?? String(error) };
   }
-}
-
-// the view's tracks, or those of one cluster
-async function clusterTracks(
-  context: ReturnType<typeof viewContext>,
-  cluster?: number,
-): Promise<{ queryTracks: AlignedTrack[]; tracks: AlignedTrack[] }> {
-  const { queryTracks, tracks } = await viewTracks(context);
-  if (cluster === undefined) {
-    return { queryTracks, tracks };
-  }
-  checkCluster(tracks, cluster);
-  const inCluster = (t: AlignedTrack) => t.cluster === cluster;
-  return {
-    queryTracks: queryTracks.filter(inCluster),
-    tracks: tracks.filter(inCluster),
-  };
 }
 
 const getGeneDetails = defineGcvWebMcpTool({
@@ -173,7 +156,7 @@ const getFamilySummary = defineGcvWebMcpTool({
   name: 'get_family_summary',
   title: 'Get gene family summary',
   description:
-    "Summarizes the gene families in the micro-synteny view. For each family with two or more genes in the view: its gene count, how many tracks hold it and the most copies on one track, how many tandem arrays (adjacent copies on a track) it forms, genes per species, whether a query track holds it, and its color in the viewers. Also lists the singleton families (one gene in the view) and counts the orphans (genes without a family). Gene and species counts include each source record once. recordsBySource gives the breakdown. distinctAnnotatedLoci counts fully qualified genes with matching species, chromosome, coordinates and strand across sources, and is null when annotations are incomplete. With 'family', lists that family's genes on every track instead.",
+    "Summarizes the gene families in the micro-synteny view. Families are grouped by familyBase and family ID. For each family with two or more source records, it reports gene counts by source and species, track count, most copies on one track, tandem arrays (adjacent copies), presence on query tracks, and viewer color. singletonFamilies identifies one-record families by base and ID. orphans counts genes without a family. Gene and species counts include each source record once. recordsBySource gives the breakdown. distinctAnnotatedLoci counts fully qualified genes with matching species, chromosome, coordinates and strand across sources, and is null when annotations are incomplete. With 'family', lists that family's genes on every track instead.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -184,7 +167,14 @@ const getFamilySummary = defineGcvWebMcpTool({
       },
       family: {
         type: 'string',
-        description: "One family's genes per track.",
+        minLength: 1,
+        description:
+          "One family's genes per track. If the ID occurs in multiple bases, specify familyBase or cluster.",
+      },
+      familyBase: {
+        type: ['string', 'null'],
+        description:
+          'Only tracks from this family base. Use null for sources without a configured base. Omit to include every base in scope.',
       },
       maxFamilies: {
         type: 'integer',
@@ -197,17 +187,17 @@ const getFamilySummary = defineGcvWebMcpTool({
     additionalProperties: false,
   },
   annotations: { readOnlyHint: true },
-  execute: async ({ cluster, family, maxFamilies = 100 }, { signal }) => {
+  execute: async (args, { signal }) => {
     const context = viewContext();
     await settledView(context, signal);
-    const { queryTracks, tracks } = await clusterTracks(context, cluster);
+    const { queryTracks, tracks } = await viewTracks(context);
+    if (args.cluster !== undefined) checkCluster(tracks, args.cluster);
     const omitted = await firstValueFrom(
       context.store.select(fromFamily.selectOmittedFamilies),
     );
     // the viewers color a family unless it has one gene among all tracks
-    const { tracks: allTracks } = await viewTracks(context);
     const sizes = new Map<string, number>();
-    allTracks.forEach((t) =>
+    tracks.forEach((t) =>
       t.families.forEach((f) => sizes.set(f, (sizes.get(f) ?? 0) + 1)),
     );
     const colors = GCV.common.colors;
@@ -218,32 +208,14 @@ const getFamilySummary = defineGcvWebMcpTool({
     const { entities } = await firstValueFrom(
       context.store.select(selectGeneState),
     );
-    const report = familiesReport(tracks, queryTracks, {
-      omitted,
-      color,
-      records: entities,
-    });
-    if (family !== undefined) {
-      const members = familyMembers(tracks, queryTracks, family);
-      if (members.tracks.length === 0) {
-        throw new WebMcpToolError(
-          `No gene of family ${family} is in the ${cluster === undefined ? 'view' : `cluster ${cluster}`}.`,
-        );
-      }
-      return {
-        url: context.url(),
-        ...members,
-        summary: report.familyReports.find((r) => r.family === family) ?? {
-          singleton: true,
-        },
-      };
-    }
-    const { familyReports, ...rest } = report;
     return {
       url: context.url(),
-      ...rest,
-      familyReports: familyReports.slice(0, maxFamilies),
-      omittedFamilyReports: Math.max(0, familyReports.length - maxFamilies),
+      ...familySummary(
+        tracks,
+        queryTracks,
+        { omitted, color, records: entities, baseForSource },
+        args,
+      ),
     };
   },
 });
