@@ -37,6 +37,93 @@ describe('combineAlignmentIntervals — unfillable gaps (issue #424)', () => {
   });
 });
 
+describe('combineAlignmentIntervals — same-alignment flanks', () => {
+  const intervals: [number, number, number][] = [
+    [0, 1, 1],
+    [3, 4, 1],
+  ];
+
+  it('fills the gap from the other alignment when the flanking alignment has no coordinates there', () => {
+    const alignments: InternalAlignment[] = [
+      {
+        coordinates: [null, null, 5, null, null],
+        scores: [null, null, 10, null, null],
+      },
+      {
+        coordinates: [3, 2, null, 1, 0],
+        scores: [10, 10, null, 10, 10],
+      },
+    ];
+    const result = combineAlignmentIntervals(alignments, intervals);
+    expect(result.coordinates).toEqual([3, 2, 5, 1, 0]);
+    expect(result.orientations).toEqual([-1, -1, 1, -1, -1]);
+    expect(result.segments).toEqual([0, 0, 1, 2, 2]);
+    expect(result.scores).toEqual([10, 10, 10, 10, 10]);
+  });
+
+  it('fills the gap from the flanking alignment when it covers the whole gap', () => {
+    const alignments: InternalAlignment[] = [
+      {
+        coordinates: [null, null, null, null, null],
+        scores: [null, null, null, null, null],
+      },
+      {
+        coordinates: [3, 2, 1.5, 1, 0],
+        scores: [10, 10, -1, 10, 10],
+      },
+    ];
+    const result = combineAlignmentIntervals(alignments, intervals);
+    expect(result.coordinates).toEqual([3, 2, 1.5, 1, 0]);
+    expect(result.orientations).toEqual([-1, -1, -1, -1, -1]);
+    expect(result.segments).toEqual([0, 0, 1, 2, 2]);
+    expect(result.scores).toEqual([10, 10, -1, 10, 10]);
+  });
+
+  it('prefers a fill that spans the gap over a partial one from the flanking alignment', () => {
+    const wideIntervals: [number, number, number][] = [
+      [0, 1, 1],
+      [4, 5, 1],
+    ];
+    const alignments: InternalAlignment[] = [
+      {
+        coordinates: [null, null, 5, 6, null, null],
+        scores: [null, null, 10, 10, null, null],
+      },
+      {
+        coordinates: [3, 2, 1.5, null, 1, 0],
+        scores: [10, 10, -1, null, 10, 10],
+      },
+    ];
+    const result = combineAlignmentIntervals(alignments, wideIntervals);
+    expect(result.coordinates).toEqual([3, 2, 5, 6, 1, 0]);
+    expect(result.orientations).toEqual([-1, -1, 1, 1, -1, -1]);
+    expect(result.segments).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(result.scores).toEqual([10, 10, 10, 10, 10, 10]);
+  });
+
+  it('leaves the gap unaligned when the flanking alignment covers only part of it and nothing spans it', () => {
+    const wideIntervals: [number, number, number][] = [
+      [0, 1, 1],
+      [4, 5, 1],
+    ];
+    const alignments: InternalAlignment[] = [
+      {
+        coordinates: [null, null, null, 6, null, null],
+        scores: [null, null, null, 10, null, null],
+      },
+      {
+        coordinates: [3, 2, 1.5, null, 1, 0],
+        scores: [10, 10, -1, null, 10, 10],
+      },
+    ];
+    const result = combineAlignmentIntervals(alignments, wideIntervals);
+    expect(result.coordinates).toEqual([3, 2, null, null, 1, 0]);
+    expect(result.orientations).toEqual([-1, -1, null, null, -1, -1]);
+    expect(result.segments).toEqual([0, 0, null, null, 1, 1]);
+    expect(result.scores).toEqual([10, 10, null, null, 10, 10]);
+  });
+});
+
 describe('mergeAlignments', () => {
   /**
    * Builds a minimal InternalAlignment from a coordinate array.
