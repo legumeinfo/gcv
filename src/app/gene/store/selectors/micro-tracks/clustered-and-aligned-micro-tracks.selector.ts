@@ -1,3 +1,4 @@
+import { AppConfig } from '@gcv/core/models';
 import { selectRouteParams } from '@gcv/store/selectors/router';
 import {
   familyBase,
@@ -29,6 +30,11 @@ import { AlignmentParams, ClusteringParams } from '@gcv/gene/models/params';
 import { AlignmentMixin, ClusterMixin } from '@gcv/gene/models/mixins';
 import { familyCountMap } from '@gcv/gene/models/shims';
 
+import {
+  queryNeighborhoods,
+  neighborhoodOrder,
+} from '@gcv/gene/models/query-neighborhood';
+
 // clustered
 
 // clusters micro tracks based on their families
@@ -59,14 +65,25 @@ export const getClusteredSelectedMicroTracks = createSelectorFactory(
       return Math.min(d1, d2);
     };
     const groups = new Map<string | undefined, Track[]>();
-    for (const track of tracks) {
+    const members = new Map<Track, Track[]>();
+    for (const neighborhood of queryNeighborhoods(tracks)) {
+      const track = neighborhood[0];
+      members.set(track, neighborhood);
       const base = familyBase(track.source);
       if (!groups.has(base)) groups.set(base, []);
       groups.get(base).push(track);
     }
-    const clusters = Array.from(groups.values()).flatMap((group) =>
-      clustering.hcluster(group, metric, params.linkage, params.cthreshold),
-    );
+    const baseOrder = [...queryFamilyBases(AppConfig.getServerIDs())];
+    const clusters = Array.from(groups.entries())
+      .sort(([a], [b]) => baseOrder.indexOf(a) - baseOrder.indexOf(b))
+      .flatMap(([base, group]) =>
+        clustering.hcluster(
+          base ? group.sort(neighborhoodOrder) : group,
+          metric,
+          params.linkage,
+          params.cthreshold,
+        ),
+      );
     const recurrence = (cluster) => {
       const elements = [];
       if ('left' in cluster && 'right' in cluster) {
@@ -90,7 +107,9 @@ export const getClusteredSelectedMicroTracks = createSelectorFactory(
       };
     };
     const reducer = (accumulator, cluster, i) => {
-      const clusterTracks = recurrence(cluster).map(mixin(i));
+      const clusterTracks = recurrence(cluster).flatMap((t) =>
+        members.get(t).map(mixin(i)),
+      );
       accumulator.push(...clusterTracks);
       return accumulator;
     };
@@ -157,7 +176,11 @@ export const getClusteredAndAlignedSelectedMicroTracks = createSelectorFactory(
     };
     const clusters = tracks.reduce(clusterer, {});
     // multiple align each cluster's tracks
-    const aligner = (accumulator, [i, tracks]) => {
+    const aligner = (accumulator, [i, records]) => {
+      const neighborhoods = queryNeighborhoods(
+        records as (Track & ClusterMixin)[],
+      );
+      const tracks = neighborhoods.map((group) => group[0]);
       // prepare the data
       const trackFamilies = tracks.map((t) => t.families);
       const l = trackFamilies[0].length;
@@ -174,9 +197,10 @@ export const getClusteredAndAlignedSelectedMicroTracks = createSelectorFactory(
         }
       });
       // construct and train the model
-      const mixinFactory = (alignments) => (t, i) => {
-        return Object.assign(Object.create(t), alignments[i]);
-      };
+      const alignRecords = (alignments) =>
+        neighborhoods.flatMap((group, i) =>
+          group.map((t) => Object.assign(Object.create(t), alignments[i])),
+        );
       // msa via hmm
       if (characters.size > 0 && tracks.length > 1) {
         const hmm = new GCV.graph.MSAHMM(l, characters);
@@ -240,7 +264,7 @@ export const getClusteredAndAlignedSelectedMicroTracks = createSelectorFactory(
           hmm.deleteColumns(unalignedColumns);
         }
         // add the alignments to the tracks
-        const alignedTracks = tracks.map(mixinFactory(alignments));
+        const alignedTracks = alignRecords(alignments);
         // generate the consensus sequence from the HMM
         accumulator.consensuses[i] = hmm.consensus();
         accumulator.tracks.push(...alignedTracks);
@@ -254,7 +278,7 @@ export const getClusteredAndAlignedSelectedMicroTracks = createSelectorFactory(
             score: 0,
           };
         });
-        const alignedTracks = tracks.map(mixinFactory(alignments));
+        const alignedTracks = alignRecords(alignments);
         // TODO: is this really the best way to handle 1 track vs poorly
         // clustered tracks
         if (tracks.length == 1) {

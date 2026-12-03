@@ -201,7 +201,7 @@ export const LIMITS = [
   'GCV compares the order of gene families, not sequences. It has no sequence similarity, substitution rates (Ks) or divergence times, so it cannot date a duplication or say which of two copies is older; precomputed synteny with Ks, from another source, can.',
   "Gene families are the data source's automated clusters. Genes of one family are homologous, not necessarily orthologous: GCV alone cannot tell an ortholog from a paralog of a whole-genome duplication, though collinear counterparts and the copies per genome narrow it.",
   "GCV sees only the genes in its tracks: the query neighborhoods and the regions its searches found. A family's members elsewhere in a genome, or a gene outside the view, need another source.",
-  "Report every statistic with its count, and weigh it by the count: a rankCorrelation from a handful of pairs means little (it is null below three), a meanDepth goes with its queryGenesCovered, and a consensus reflects only its cluster's query tracks.",
+  'Report every statistic with its count, and weigh it by the count: a rankCorrelation from a handful of pairs means little (it is null below three), a meanDepth goes with its queryGenesCovered, and a consensus weights each verified distinct query neighborhood once. selectedQueryRecords includes mirrors; distinctQueryNeighborhoods gives the number used for clustering and training. Unresolved records remain separate.',
   "Macro-synteny blocks and their depth depend on bmatched, bintermediate, bmask and the chromosome filters (bchrgenes, bchrlength); families masked by bmask don't count toward blocks.",
 ];
 

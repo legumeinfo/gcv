@@ -386,14 +386,20 @@ const getMicrosyntenyAlignment = defineGcvWebMcpTool({
     return {
       url: context.url(),
       coverage: searchCoverage(view, cluster),
-      clusters: limited.map(({ cluster, omittedResultTracks }) => ({
-        cluster: cluster.cluster,
-        consensus: cluster.consensus,
-        tracks: cluster.tracks.map(({ genes, ...track }) =>
-          format === 'genes' ? { ...track, genes } : track,
-        ),
-        omittedResultTracks,
-      })),
+      clusters: limited.map(({ cluster, omittedResultTracks }) => {
+        const { selectedQueryRecords, distinctQueryNeighborhoods } =
+          view.clusters.find((c) => c.cluster === cluster.cluster);
+        return {
+          cluster: cluster.cluster,
+          selectedQueryRecords,
+          distinctQueryNeighborhoods,
+          consensus: cluster.consensus,
+          tracks: cluster.tracks.map(({ genes, ...track }) =>
+            format === 'genes' ? { ...track, genes } : track,
+          ),
+          omittedResultTracks,
+        };
+      }),
       possibleSameLocus: sameLocusTracks(clusters),
     };
   },

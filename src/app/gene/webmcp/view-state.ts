@@ -27,6 +27,7 @@ import {
 import { waitFor } from '@gcv/core/webmcp/webmcp';
 import { AlignedTrack } from '@gcv/gene/alignment';
 import { Gene } from '@gcv/gene/models';
+import { queryNeighborhoods } from '@gcv/gene/models/query-neighborhood';
 import { Params, SourceParams } from '@gcv/gene/models/params';
 
 export type LoadStatus = 'loaded' | 'failed' | 'loading' | 'pending';
@@ -57,6 +58,8 @@ export type GeneViewSummary = {
   clusters: {
     cluster: number;
     consensusLength: number;
+    selectedQueryRecords: number;
+    distinctQueryNeighborhoods: number;
     queryTracks: {
       source: string;
       genus: string;
@@ -164,17 +167,16 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
   const queryTrackSet = new Set(query.tracks);
   const clusterIDs = Array.from(new Set(query.tracks.map((t) => t.cluster)));
   const clusters = clusterIDs.map((cluster) => {
-    const queryTracks = query.tracks
-      .filter((t) => t.cluster === cluster)
-      .map((t) => ({
-        source: t.source,
-        genus: t.genus,
-        species: t.species,
-        chromosome: t.name,
-        firstGene: t.genes[0],
-        lastGene: t.genes[t.genes.length - 1],
-        genes: t.genes.length,
-      }));
+    const records = query.tracks.filter((t) => t.cluster === cluster);
+    const queryTracks = records.map((t) => ({
+      source: t.source,
+      genus: t.genus,
+      species: t.species,
+      chromosome: t.name,
+      firstGene: t.genes[0],
+      lastGene: t.genes[t.genes.length - 1],
+      genes: t.genes.length,
+    }));
     const searches: Record<string, LoadStatus> = {};
     comparisonSources(
       queryTracks.map((t) => t.source),
@@ -209,6 +211,8 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
     );
     return {
       cluster,
+      selectedQueryRecords: records.length,
+      distinctQueryNeighborhoods: queryNeighborhoods(records).length,
       consensusLength: (query.consensuses[cluster] ?? []).length,
       queryTracks,
       searchStatus,
