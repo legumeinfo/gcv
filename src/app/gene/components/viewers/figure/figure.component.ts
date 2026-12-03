@@ -15,6 +15,9 @@ import {
 import { BehaviorSubject, Subject, combineLatest, of } from 'rxjs';
 import { debounceTime, map, switchMap, takeUntil } from 'rxjs/operators';
 // store
+import { Store } from '@ngrx/store';
+import { selectGeneViewSummary } from '@gcv/gene/store/selectors/view-summary.selector';
+import { familyBase } from '@gcv/core/models/params/source.model';
 import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
 // app
 import { GCV } from '@gcv-assets/js/gcv';
@@ -823,6 +826,7 @@ export type FigureRender = {
   standalone: false,
 })
 export class FigureComponent implements AfterViewInit, OnDestroy {
+  private _store = inject(Store);
   private _cd = inject(ChangeDetectorRef);
   private _familyService = inject(FamilyService);
   private _geneService = inject(GeneService);
@@ -916,10 +920,10 @@ export class FigureComponent implements AfterViewInit, OnDestroy {
       this._familyService.selectOmittedFamilies(),
       this._paramsService.getFigureParams().pipe(map(({ fig }) => fig)),
       this._paramsService.getParams(),
-      this._geneService.getQueryGenes(),
+      this._store.select(selectGeneViewSummary),
     ])
       .pipe(debounceTime(100), takeUntil(this._destroy))
-      .subscribe(([query, all, genes, omitted, fig, params, queryGenes]) => {
+      .subscribe(([query, all, genes, omitted, fig, params, view]) => {
         this.spec = fig ?? {};
         this.clusterChoices = Array.from(
           new Set(query.tracks.map((t) => t.cluster)),
@@ -982,17 +986,32 @@ export class FigureComponent implements AfterViewInit, OnDestroy {
               ? (GCV.common.colors(family) as string)
               : undefined,
         });
-        const queryNames = new Set(
-          alignment.tracks
-            .filter((t) => t.role === 'query')
-            .flatMap((t) => t.genes.map((g) => g.name)),
+        const clusterStatus = view.clusters.find(
+          (c) => c.cluster === this.clusterID,
         );
+        if (!clusterStatus) return;
+        const references = alignment.tracks.filter((t) => t.role === 'query');
+        const queryGenes = view.queryGenes
+          .filter((g) =>
+            references.some(
+              (t) =>
+                t.source === g.source &&
+                t.genes.some((member) => member.name === g.name),
+            ),
+          )
+          .map(({ name, source }) => ({ name, source }));
+        const search = {
+          familyBase: familyBase(references[0].source) ?? null,
+          queryGenes,
+          searches: clusterStatus.searches,
+          unavailableSources: clusterStatus.unavailableSources,
+          ineligibleSources: clusterStatus.ineligibleSources,
+        };
+        model.manifest.search = search;
         const url = document.location.href;
         const date = new Date().toISOString().slice(0, 10);
         const caption = figureCaption(model.manifest, {
-          queryGenes: queryGenes
-            .map((g) => g.name)
-            .filter((g) => queryNames.has(g)),
+          queryGenes: queryGenes.map((g) => g.source + '@' + g.name),
           params,
           url,
           version: GCV_VERSION,
@@ -1010,7 +1029,13 @@ export class FigureComponent implements AfterViewInit, OnDestroy {
           {
             ...model.figure,
             caption,
-            metadata: { url, parameters: params, version: GCV_VERSION, date },
+            metadata: {
+              url,
+              parameters: params,
+              search,
+              version: GCV_VERSION,
+              date,
+            },
           },
           document,
           measureText,

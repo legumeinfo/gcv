@@ -80,6 +80,21 @@ export function figureCaption(
   const columns = manifest.columns.crop
     ? `consensus columns ${manifest.columns.from} to ${manifest.columns.to}, from ${manifest.columns.crop[0]} to ${manifest.columns.crop[1]}`
     : 'every consensus column';
+  const scope = manifest.search;
+  const completed =
+    scope &&
+    Object.keys(scope.searches).filter((s) => scope.searches[s] === 'loaded');
+  const searchSources = scope
+    ? completed.join(', ') || 'none completed'
+    : String(p.sources);
+  const outstanding = scope
+    ? [
+        ...Object.entries(scope.searches)
+          .filter(([, state]) => state !== 'loaded')
+          .map(([s, state]) => s + ' (' + state + ')'),
+        ...scope.unavailableSources.map((s) => s + ' (unavailable)'),
+      ]
+    : [];
   const sentences = [
     `Micro-synteny of the genomic context of ${list(queryGenes)}: ${manifest.tracks.length - shown} query ${manifest.tracks.length - shown === 1 ? 'track' : 'tracks'} and ${shown} of the cluster's ${of} result tracks, showing ${columns}.`,
     'Each row is a genomic region, the query first, labeled with its chromosome and the span drawn in Mb, given high to low where the region aligned in reverse (rev.).',
@@ -94,7 +109,11 @@ export function figureCaption(
     ...(p.regexp
       ? [`Genomes shown match the regular expression ${p.regexp}.`]
       : []),
-    `Search: sources ${String(p.sources)}, neighbors ${p.neighbors}, matched ${p.matched}, intermediate ${p.intermediate}. Alignment: ${p.algorithm}, match ${p.match}, mismatch ${p.mismatch}, gap ${p.gap}, score ${p.score}, threshold ${p.threshold}. Clustering: ${p.linkage} linkage, threshold ${p.cthreshold}.`,
+    ...(scope?.familyBase ? [`Family base ${scope.familyBase}.`] : []),
+    ...(outstanding.length
+      ? [`Incomplete searches: ${list(outstanding)}.`]
+      : []),
+    `Search: sources ${searchSources}, neighbors ${p.neighbors}, matched ${p.matched}, intermediate ${p.intermediate}. Alignment: ${p.algorithm}, match ${p.match}, mismatch ${p.mismatch}, gap ${p.gap}, score ${p.score}, threshold ${p.threshold}. Clustering: ${p.linkage} linkage, threshold ${p.cthreshold}.`,
     `Made with GCV ${version} on ${date}: ${url}`,
   ];
   return sentences.join(' ');

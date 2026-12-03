@@ -64,7 +64,15 @@ export const WATERMARK =
   'Made with the Genome Context Viewer: gcv.legumeinfo.org';
 
 // what the figure shows, for its caption, its notes and agents
+export type FigureSearch = {
+  familyBase: string | null;
+  queryGenes: { name: string; source: string }[];
+  searches: Record<string, string>;
+  unavailableSources: string[];
+  ineligibleSources: string[];
+};
 export type FigureManifest = {
+  search?: FigureSearch;
   cluster: number;
   resultTracks: { shown: number; of: number };
   tracks: {

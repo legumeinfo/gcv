@@ -92,8 +92,9 @@ export const selectClusterSearchInputs = (cluster: number) =>
     fromParams.getQueryParams,
     fromParams.getSourceParams,
     fromMicroTracks.getSelectedMicroTracksForCluster(cluster),
-    (queryParams, sourceParams, tracks) =>
-      [queryParams, sourceParams, tracks] as const,
+    fromParams.selectRequestedSources,
+    (queryParams, sourceParams, tracks, requested) =>
+      [queryParams, sourceParams, tracks, requested] as const,
   );
 
 export const selectQuerySourceAlignmentParams = createSelector(

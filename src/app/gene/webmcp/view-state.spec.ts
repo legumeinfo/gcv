@@ -155,6 +155,19 @@ describe('summarizeGeneView', () => {
     });
   });
 
+  it('keeps a retired query record in a mixed query and disallows absence claims', () => {
+    const summary = summarizeGeneView(
+      inputs({ unavailableQueryGenes: [{ name: 'g2', source: 'retired' }] }),
+    );
+    expect(summary.status).toBe('partial');
+    expect(summary.queryGenes).toContainEqual({
+      source: 'retired',
+      name: 'g2',
+      status: 'unavailable',
+    });
+    expect(fullySearchedSources(summary)).toEqual([]);
+  });
+
   it('marks unfinished searches on timeout without converting them to absences', () => {
     const summary = summarizeGeneView(
       inputs({ microTrackLoadStates: [[], [], []] }),

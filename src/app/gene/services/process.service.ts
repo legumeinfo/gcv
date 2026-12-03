@@ -1,7 +1,10 @@
-import { comparisonSources } from '@gcv/core/models/params/source.model';
+import {
+  comparisonSources,
+  sourceCoverage,
+} from '@gcv/core/models/params/source.model';
 // Angular
 import { Injectable, inject } from '@angular/core';
-import { Observable, combineLatest, empty } from 'rxjs';
+import { Observable, combineLatest, empty, of } from 'rxjs';
 import {
   distinct,
   filter,
@@ -481,7 +484,7 @@ export class ProcessService {
     return this._store
       .select(fromProcess.selectClusterSearchInputs(clusterID))
       .pipe(
-        map(([, sourceParams, tracks]) => {
+        map(([, sourceParams, tracks, requested]) => {
           const sources = comparisonSources(
             tracks.map((t) => t.source),
             sourceParams.sources,
@@ -490,10 +493,33 @@ export class ProcessService {
             clusterID,
             sources,
           );
-          return {
-            subprocesses,
-            status: this._getTrackSearchProcessStatus(subprocesses),
+          const { unavailableSources } = sourceCoverage(
+            tracks.map((t) => t.source),
+            requested ?? sourceParams.sources,
+          );
+          const incomplete: ProcessStatus = {
+            word: 'process-warning',
+            description: 'One or more requested sources are unavailable',
           };
+          if (tracks.length && !sources.length) {
+            const skipped: ProcessStatus = {
+              word: 'process-info',
+              description:
+                'No selected comparison source for this cluster’s family base',
+            };
+            return {
+              subprocesses,
+              status: of(unavailableSources.length ? incomplete : skipped),
+            };
+          }
+          const status = this._getTrackSearchProcessStatus(subprocesses).pipe(
+            map((s) =>
+              unavailableSources.length && s.word === 'process-success'
+                ? incomplete
+                : s,
+            ),
+          );
+          return { subprocesses, status };
         }),
       );
   }

@@ -581,6 +581,27 @@ describe('the rest of the figure', () => {
     ]);
   });
 
+  it('prints only this cluster’s completed searches and identifies missing evidence', () => {
+    const { manifest } = figureModel(inputs({}));
+    manifest.search = {
+      familyBase: 'fam3',
+      queryGenes: [{ name: 'q', source: 'lis-fam3' }],
+      searches: { 'lis-fam3': 'loaded', other: 'failed' },
+      unavailableSources: ['retired'],
+      ineligibleSources: ['lis'],
+    };
+    const caption = figureCaption(manifest, {
+      queryGenes: ['lis-fam3@q'],
+      params: { sources: ['lis', 'lis-fam3', 'other', 'retired'] },
+      url: 'link',
+      version: 'test',
+      date: '2026-12-03',
+    });
+    expect(caption).toContain('sources lis-fam3, neighbors');
+    expect(caption).toContain('Family base fam3');
+    expect(caption).toContain('other (failed) and retired (unavailable)');
+  });
+
   it('writes a caption with the counts, parameters and link', () => {
     const { manifest } = figureModel(inputs({ top: 2 }));
     const caption = figureCaption(manifest, {
