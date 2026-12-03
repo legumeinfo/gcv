@@ -1,3 +1,4 @@
+import { familyBase as baseFor } from '@gcv/core/models/params/source.model';
 // Angular
 import {
   Component,
@@ -54,7 +55,7 @@ export class FamilyDetailComponent implements OnDestroy, OnInit {
   private _appConfig = inject(AppConfig);
   private _microTracksService = inject(MicroTracksService);
 
-  @Input() family: { id: string; name: string };
+  @Input() family: { id: string; name: string; familyBase: string | null };
 
   private _serverIDs: string[];
   private _destroy: Subject<boolean> = new Subject();
@@ -92,6 +93,7 @@ export class FamilyDetailComponent implements OnDestroy, OnInit {
 
     const selectedFamilies = new Set(id.split(','));
     tracks.forEach(({ source, families, genes }) => {
+      if ((baseFor(source) ?? null) !== this.family.familyBase) return;
       const familyGenes = genes.filter((g, i) =>
         selectedFamilies.has(families[i]),
       );

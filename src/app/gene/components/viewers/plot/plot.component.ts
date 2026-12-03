@@ -88,7 +88,11 @@ export class PlotComponent implements AfterViewInit, OnDestroy, OnInit {
     const plotFilter = (plot) => {
       return (
         plot.reference.name === this.reference.name &&
-        plot.reference.source === this.reference.source
+        plot.reference.source === this.reference.source &&
+        (this.type !== 'local' ||
+          (plot.reference.genes[0] === this.reference.genes[0] &&
+            plot.reference.genes[plot.reference.genes.length - 1] ===
+              this.reference.genes[this.reference.genes.length - 1]))
       );
     };
     const plots =

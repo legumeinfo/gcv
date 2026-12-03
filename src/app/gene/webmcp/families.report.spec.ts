@@ -54,6 +54,7 @@ describe('familiesReport', () => {
       tracks: 2,
       maxCopiesPerTrack: 3,
       tandemArrays: 1,
+      distinctTandemArrays: null,
       recordsBySource: { lis: 4 },
       distinctAnnotatedLoci: null,
       bySpecies: { 'Glycine max': 1, 'Glycine vulgaris': 3 },
@@ -61,6 +62,48 @@ describe('familiesReport', () => {
       color: '#7A2719',
       deemphasized: false,
     });
+  });
+
+  it('keeps source observations, counting only distinct fully resolved tandem runs', () => {
+    const chr = 'glyma.Wm82.gnm2.Gm13';
+    const t = track(chr, ['F', 'F', 'F']);
+    t.genes = [1, 2, 3].map((i) => 'glyma.Wm82.gnm2.ann1.g' + i);
+    const mirror = { ...t, source: 'glycine' };
+    function count(copy: AlignedTrack, delta = 0) {
+      const records = Object.fromEntries(
+        [t, copy].flatMap((tr) =>
+          tr.genes.map((name, i) => [
+            name + ':' + tr.source,
+            {
+              name,
+              family: 'F',
+              source: tr.source,
+              chromosome: chr,
+              fmin: i * 2 + (tr === copy ? delta : 0),
+              fmax: i * 2 + 1,
+              strand: 1,
+            },
+          ]),
+        ),
+      );
+      return familiesReport([t, copy], [t], { ...options, records })
+        .familyReports[0];
+    }
+    expect(count(mirror)).toMatchObject({
+      tandemArrays: 2,
+      distinctTandemArrays: 1,
+    });
+    expect(
+      count({ ...mirror, genes: mirror.genes.map((n) => n + 'b') }),
+    ).toMatchObject({ distinctTandemArrays: 2 });
+    expect(
+      count({
+        ...mirror,
+        genes: mirror.genes.slice(0, 2),
+        families: ['F', 'F'],
+      }),
+    ).toMatchObject({ distinctTandemArrays: null });
+    expect(count(mirror, 1)).toMatchObject({ distinctTandemArrays: null });
   });
 
   it('orders families by gene count and reports emphasis', () => {

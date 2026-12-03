@@ -1,3 +1,5 @@
+import { familyKey } from '@gcv/gene/models/family-scope';
+import { annotatedLocus } from '@gcv/gene/models/annotated-locus';
 // The gene families of the micro-synteny view: how many copies of each the
 // tracks hold, per track and per species, and how many are in tandem arrays.
 // A track's genes are in chromosome order, so adjacent members of a family
@@ -23,6 +25,7 @@ export type FamilyReport = FamilyIdentity & {
   maxCopiesPerTrack: number;
   // runs of two or more adjacent members on one track
   tandemArrays: number;
+  distinctTandemArrays: number | null;
   // genes per species, 'Genus species'
   bySpecies: Record<string, number>;
   recordsBySource: Record<string, number>;
@@ -70,22 +73,55 @@ function uniqueTracks(tracks: AlignedTrack[]): AlignedTrack[] {
   return Array.from(unique.values());
 }
 
-// lengths of the runs of adjacent genes of the family on a track
-function runs(track: AlignedTrack, family: string): number[] {
-  const lengths: number[] = [];
-  let length = 0;
-  track.families.forEach((f) => {
-    if (f === family) {
-      length += 1;
-    } else if (length > 0) {
-      lengths.push(length);
-      length = 0;
+// Overlapping windows can expose only part of an array. Count an observed
+// run once when every shared member agrees on the same ordered, located run.
+function tandemCounts(
+  tracks: AlignedTrack[],
+  family: string,
+  options: ReportOptions,
+) {
+  const signatures = new Set<string>();
+  const byName = new Map<string, string>();
+  let tandemArrays = 0,
+    resolved = true;
+  for (const track of tracks) {
+    for (let i = 0; i < track.genes.length;) {
+      if (track.families[i] !== family) {
+        i++;
+        continue;
+      }
+      const start = i++;
+      while (i < track.genes.length && track.families[i] === family) i++;
+      if (i - start < 2) continue;
+      tandemArrays++;
+      const names = track.genes.slice(start, i);
+      const loci = names.map((name) =>
+        annotatedLocus(
+          track.genus,
+          track.species,
+          track.name,
+          options.records?.[geneID(name, track.source)],
+        ),
+      );
+      if (
+        loci.some((l) => l === undefined) ||
+        !options.baseForSource(track.source)
+      ) {
+        resolved = false;
+        continue;
+      }
+      const signature = JSON.stringify(loci);
+      for (const n of names) {
+        if (byName.has(n) && byName.get(n) !== signature) resolved = false;
+        byName.set(n, signature);
+      }
+      signatures.add(signature);
     }
-  });
-  if (length > 0) {
-    lengths.push(length);
   }
-  return lengths;
+  return {
+    tandemArrays,
+    distinctTandemArrays: resolved ? signatures.size : null,
+  };
 }
 
 export function familiesReport(
@@ -172,15 +208,14 @@ export function familiesReport(
       genes,
       tracks: familyTracks.length,
       maxCopiesPerTrack: Math.max(...copies),
-      tandemArrays: familyTracks
-        .flatMap((t) => runs(t, family))
-        .filter((l) => l > 1).length,
+      ...tandemCounts(familyTracks, family, options),
       bySpecies,
       recordsBySource,
       distinctAnnotatedLoci: fullyLocated ? loci.size : null,
       onQueryTrack: familyTracks.some((t) => queryIDs.has(trackID(t))),
       color: options.color(family),
-      deemphasized: omitted.has(family),
+      deemphasized:
+        omitted.has(familyKey(familyBase, family)) || omitted.has(family),
     });
   });
   const byFamily = (a: FamilyIdentity, b: FamilyIdentity) =>

@@ -22,7 +22,9 @@ import {
   GeneService,
   MicroTracksService,
 } from '@gcv/gene/services';
-import { microLegendShim } from './micro-legend.shim';
+import { familyBase } from '@gcv/core/models/params/source.model';
+import { familyKey } from '@gcv/gene/models/family-scope';
+import { scopedLegendKeys } from './micro-legend.shim';
 
 @Component({
   selector: 'gcv-micro-legend',
@@ -108,12 +110,19 @@ export class MicroLegendComponent implements AfterViewInit, OnDestroy {
   }
 
   private _preDraw(tracks, queryGenes, omittedFamilies): void {
-    const { data, singletons, orphans } = microLegendShim(tracks);
-    orphans['checkbox'] = omittedFamilies.indexOf(orphans.id) === -1;
+    const data = scopedLegendKeys(tracks).map((key) =>
+      key.kind === 'orphan'
+        ? {
+            ...key,
+            checkbox: !omittedFamilies.includes(
+              familyKey(key.familyBase, key.id),
+            ),
+          }
+        : key,
+    );
     let options = {
-      blank: singletons,
-      blankDashed: orphans,
-      checkboxCallback: (id, checked) => {
+      checkboxCallback: (family, checked, key) => {
+        const id = familyKey(key.familyBase, family);
         this._zone.run(() => {
           if (checked) {
             this._familyService.includeFamilies([id]);
@@ -122,7 +131,9 @@ export class MicroLegendComponent implements AfterViewInit, OnDestroy {
           }
         });
       },
-      highlight: queryGenes.map((g) => g.family),
+      highlight: queryGenes.map((g) =>
+        familyKey(familyBase(g.source) ?? null, g.family),
+      ),
       keyClick: (k) => this.emitClick(k),
       selector: 'family',
       membersSelector: 'genes',

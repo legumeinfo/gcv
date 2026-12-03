@@ -20,9 +20,9 @@ export function plotConfigFactory(
   track: Track & ClusterMixin,
   reference: Track & ClusterMixin,
   outputs: any = {},
+  referenceName = reference.name,
 ) {
   const { cluster, name } = track;
-  const referenceName = reference.name;
   const options = {};
   const id = `plot:${type}:${clusteredTrackID(track)}x${clusteredTrackID(reference)}`;
   let _outputs = {

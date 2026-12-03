@@ -8,8 +8,9 @@ export const familyDetailLayoutComponent = {
 export function familyDetailConfigFactory(family: {
   id: string;
   name: string;
+  familyBase: string | null;
 }) {
-  const id = `family:${family.id}`;
+  const id = `family:${JSON.stringify([family.familyBase, family.id])}`;
   return {
     type: 'component',
     componentType: 'family',

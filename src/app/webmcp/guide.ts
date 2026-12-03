@@ -143,13 +143,13 @@ export const RECIPES = [
     question:
       'Which genes in other genomes correspond to my gene (syntenic orthologs or paralogs)?',
     steps:
-      'search_genes_and_regions → show_gene_contexts → find_syntenic_counterparts. A counterpart with sameFamily true and a collinear context is strong evidence of orthology or of a duplicate from a whole-genome duplication; get_gene_details gives its coordinates and links.',
+      'search_genes_and_regions → show_gene_contexts → find_syntenic_counterparts. Exclude sameLocusEvidence matches when counting independent loci. A counterpart with sameFamily true and a collinear context is strong evidence of orthology or of a duplicate from a whole-genome duplication; get_gene_details gives its coordinates and links.',
   },
   {
     question:
       'Is this region conserved, inverted or rearranged across species?',
     steps:
-      "get_microsynteny_alignment (summary): compare familyMatches, inverted, segments and consensusCoverage across tracks. For one track, get_dot_plot_pairs gives rankCorrelation: near 1 collinear, near -1 inverted. The 'repeat' algorithm splits rearranged tracks into segments.",
+      "get_microsynteny_alignment (summary): compare familyMatches, inverted, segments and consensusCoverage across tracks. For one track, check axisUnits and sameLocusEvidence in get_dot_plot_pairs. Self plots and verified mirrors supply no independent comparison. The tool gives rankCorrelation: near 1 collinear, near -1 inverted. The 'repeat' algorithm splits rearranged tracks into segments.",
   },
   {
     question:
@@ -160,7 +160,7 @@ export const RECIPES = [
   {
     question: 'Has a gene family expanded, contracted or formed tandem arrays?',
     steps:
-      "get_family_summary: compare each family's bySpecies counts with the species' track counts, and read tandemArrays; pass family for its genes per track. Fewer copies in the view is not yet a contraction: a copy can lie outside the tracks GCV found (see the recipe on absence).",
+      "get_family_summary: compare each family's bySpecies counts with the species' track counts, and read distinctTandemArrays alongside the raw tandemArrays observations; pass family for its genes per track. Fewer copies in the view is not yet a contraction: a copy can lie outside the tracks GCV found (see the recipe on absence).",
   },
   {
     question:

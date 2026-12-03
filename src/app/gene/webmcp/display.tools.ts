@@ -1,3 +1,5 @@
+import { familyBase as baseFor } from '@gcv/core/models/params/source.model';
+import { familyKey, familyBasesFor } from '@gcv/gene/models/family-scope';
 import { geneSourceInView } from './lookup';
 // WebMCP tools that change what the user sees in the gene view without
 // changing its analysis: highlighting, panels, family emphasis and downloads.
@@ -111,6 +113,26 @@ export class GeneViewHighlight extends AgentHighlight implements OnDestroy {
   }
 }
 
+const familyBaseInput = {
+  type: 'string' as const,
+  description:
+    'Family base to inspect when family IDs repeat across annotations.',
+};
+
+function resolveFamilyBase(
+  family: string,
+  tracks: AlignedTrack[],
+): string | null {
+  const bases = familyBasesFor(family, tracks);
+  if (bases.length !== 1)
+    throw new WebMcpToolError(
+      bases.length
+        ? `Family ${family} occurs in multiple family bases. Specify a source from ${[...new Set(tracks.filter((t) => t.families.includes(family)).map((t) => t.source))].join(', ')}.`
+        : `No gene of family ${family} is in the selected scope.`,
+    );
+  return bases[0];
+}
+
 const highlightInView = defineGcvWebMcpTool({
   name: 'highlight_in_view',
   title: 'Highlight genes in the view',
@@ -119,6 +141,12 @@ const highlightInView = defineGcvWebMcpTool({
   inputSchema: {
     type: 'object',
     properties: {
+      familyBase: familyBaseInput,
+      source: {
+        type: 'string',
+        description:
+          'Source for gene records and for resolving the family base.',
+      },
       genes: {
         type: 'array',
         items: { type: 'string' },
@@ -137,7 +165,10 @@ const highlightInView = defineGcvWebMcpTool({
     additionalProperties: false,
   },
   annotations: { readOnlyHint: true },
-  execute: async ({ genes = [], families = [], clear }, { signal }) => {
+  execute: async (
+    { genes = [], families = [], clear, source, familyBase },
+    { signal },
+  ) => {
     const context = viewContext();
     const highlight = inject(GeneViewHighlight);
     if (clear) {
@@ -150,30 +181,54 @@ const highlightInView = defineGcvWebMcpTool({
     await settledView(context, signal);
     // the viewers redraw as gene positions load, which ends a highlight
     const clusters = await alignments(context, signal);
-    const names = clusters.flatMap((c) =>
-      c.tracks.flatMap((t) => t.genes.map((g) => g.name)),
+    const tracks = clusters.flatMap((c) => c.tracks);
+    const scoped = tracks.filter(
+      (t) =>
+        (source === undefined || t.source === source) &&
+        (familyBase === undefined || baseFor(t.source) === familyBase),
     );
-    const resolved: string[] = [];
-    const notInView: string[] = [];
+    const names = scoped.flatMap((t) => t.genes.map((g) => g.name));
+    const resolved: string[] = [],
+      knownFamilies: string[] = [],
+      notInView: string[] = [];
     const ambiguous: Record<string, string[]> = {};
-    genes.forEach((gene) => {
+    const targets: { source: string; genes?: string[]; family?: string }[] = [];
+    for (const gene of genes) {
       const matches = matchGeneName(names, gene);
-      if (matches.length === 1) {
-        resolved.push(matches[0]);
-      } else if (matches.length > 1) {
-        ambiguous[gene] = matches;
-      } else {
-        notInView.push(gene);
+      const holders = scoped.flatMap((t) =>
+        t.genes
+          .filter((g) => matches.includes(g.name))
+          .map((g) => ({ gene: g.name, source: t.source })),
+      );
+      const choices = [...new Set(holders.map((h) => h.source + '@' + h.gene))];
+      if (choices.length > 1) ambiguous[gene] = choices;
+      else if (!choices.length) notInView.push(gene);
+      else {
+        resolved.push(holders[0].gene);
+        targets.push({ source: holders[0].source, genes: [holders[0].gene] });
       }
-    });
-    const present = new Set(
-      clusters.flatMap((c) =>
-        c.tracks.flatMap((t) => t.genes.map((g) => g.family)),
-      ),
-    );
-    const knownFamilies = families.filter((f) => f !== '' && present.has(f));
-    notInView.push(...families.filter((f) => !knownFamilies.includes(f)));
-    highlight.show({ genes: resolved, families: knownFamilies });
+    }
+    for (const family of families) {
+      const holders = scoped.filter(
+        (t) => family && t.genes.some((g) => g.family === family),
+      );
+      const bases = [...new Set(holders.map((t) => baseFor(t.source) ?? null))];
+      if (bases.length > 1)
+        ambiguous[family] = [
+          ...new Set(holders.map((t) => t.source + '@' + family)),
+        ];
+      else if (!bases.length) notInView.push(family);
+      else {
+        knownFamilies.push(family);
+        for (const id of new Set(
+          tracks
+            .filter((t) => (baseFor(t.source) ?? null) === bases[0])
+            .map((t) => t.source),
+        ))
+          targets.push({ source: id, family });
+      }
+    }
+    highlight.showTargets(targets);
     // what the viewers mark now, which is what the user sees
     const marked = Array.from(
       context.document.querySelectorAll('.GCV.hovering .active'),
@@ -183,6 +238,17 @@ const highlightInView = defineGcvWebMcpTool({
     const markedGenes = markedValues('data-gene');
     const markedFamilies = markedValues('data-family');
     return {
+      geneRecords: targets
+        .filter(
+          (t) =>
+            t.genes &&
+            marked.some(
+              (e) =>
+                e.getAttribute('data-source') === t.source &&
+                e.getAttribute('data-gene') === t.genes[0],
+            ),
+        )
+        .map((t) => ({ source: t.source, gene: t.genes[0] })),
       highlighted: {
         genes: resolved.filter((g) => markedGenes.has(g)),
         families: knownFamilies.filter((f) => markedFamilies.has(f)),
@@ -225,6 +291,7 @@ const openPanel = defineGcvWebMcpTool({
         description:
           "For 'circos', and to choose among tracks (default: the only cluster).",
       },
+      familyBase: familyBaseInput,
       source: { type: 'string' },
       family: {
         type: 'string',
@@ -240,7 +307,16 @@ const openPanel = defineGcvWebMcpTool({
     additionalProperties: false,
   },
   execute: async (
-    { panel, gene, chromosome, cluster, source, family, plotType = 'local' },
+    {
+      panel,
+      gene,
+      chromosome,
+      cluster,
+      source,
+      family,
+      familyBase,
+      plotType = 'local',
+    },
     { signal },
   ) => {
     const context = viewContext();
@@ -290,7 +366,24 @@ const openPanel = defineGcvWebMcpTool({
           );
         }
         const stack = panels.microLegendID();
-        ids = [panels.openFamilyDetail(stack, { id: family, name: family })];
+        const base = resolveFamilyBase(
+          family,
+          tracks.filter(
+            (t) =>
+              (cluster === undefined || t.cluster === cluster) &&
+              (familyBase === undefined || baseFor(t.source) === familyBase),
+          ),
+        );
+        ids = [
+          panels.openFamilyDetail(stack, {
+            id: family,
+            name:
+              familyBasesFor(family, allTracks).length > 1
+                ? family + ' · ' + (base ?? 'unspecified')
+                : family,
+            familyBase: base,
+          }),
+        ];
         break;
       }
       case 'macrosynteny': {
@@ -334,6 +427,12 @@ const setFamilyEmphasis = defineGcvWebMcpTool({
   inputSchema: {
     type: 'object',
     properties: {
+      familyBase: familyBaseInput,
+      source: {
+        type: 'string',
+        description:
+          'Source identifying the family base when IDs are ambiguous.',
+      },
       deemphasize: {
         type: 'array',
         items: { type: 'string' },
@@ -352,28 +451,39 @@ const setFamilyEmphasis = defineGcvWebMcpTool({
     additionalProperties: false,
   },
   execute: async (
-    { deemphasize = [], restore = [], restoreAll },
+    { deemphasize = [], restore = [], restoreAll, source, familyBase },
     { signal },
   ) => {
     const context = viewContext();
     const familyService = inject(FamilyService);
     await settledView(context, signal);
     const { tracks } = await viewTracks(context);
-    const present = viewFamilies(tracks);
-    const unknown = deemphasize.filter((f) => !present.has(f));
-    if (unknown.length > 0) {
-      throw new WebMcpToolError(
-        `No family changed. Not in the view: ${unknown.join(', ')}.`,
-      );
-    }
+    const scoped = tracks.filter(
+      (t) => source === undefined || source === t.source,
+    );
+    const key = (f: string) => familyKey(resolveFamilyBase(f, scoped), f);
+    const omit = deemphasize.map(key);
+    const restoreKeys = restore.map(key);
     const omitted$ = context.store.select(fromFamily.selectOmittedFamilies);
     const current = await firstValueFrom(omitted$);
-    const include = restoreAll ? current : restore;
+    if (familyBase !== undefined && !scoped.length)
+      throw new WebMcpToolError(
+        `No tracks for family base ${familyBase} in the selected scope.`,
+      );
+    if (source !== undefined && !scoped.length)
+      throw new WebMcpToolError(`Source ${source} is not in this view.`);
+    const include = restoreAll
+      ? current.filter(
+          (k) =>
+            (source === undefined && familyBase === undefined) ||
+            JSON.parse(k)[0] === (familyBase ?? baseFor(source) ?? null),
+        )
+      : restoreKeys;
     familyService.includeFamilies(include);
-    familyService.omitFamilies(deemphasize);
+    familyService.omitFamilies(omit);
     const expected = new Set(
-      [...current, ...deemphasize].filter(
-        (f) => !include.includes(f) || deemphasize.includes(f),
+      [...current, ...omit].filter(
+        (f) => !include.includes(f) || omit.includes(f),
       ),
     );
     const applied = await waitFor(
@@ -384,7 +494,13 @@ const setFamilyEmphasis = defineGcvWebMcpTool({
       { signal, timeoutMs: SETTLE_TIMEOUT_MS },
     );
     return {
-      deemphasized: applied.value ?? (await firstValueFrom(omitted$)),
+      deemphasized: [
+        ...new Set((applied.value ?? current).map((k) => JSON.parse(k)[1])),
+      ],
+      familiesByBase: (applied.value ?? current).map((k) => {
+        const [familyBase, family] = JSON.parse(k);
+        return { familyBase, family };
+      }),
     };
   },
 });

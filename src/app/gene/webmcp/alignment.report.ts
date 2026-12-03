@@ -1,3 +1,4 @@
+import { annotatedLocus } from '@gcv/gene/models/annotated-locus';
 // Agents' reports of the micro-synteny alignment: a cluster as a table, and
 // the genes that correspond to a gene across tracks.
 import { AlignedGene, ClusterAlignment } from '@gcv/gene/alignment';
@@ -66,6 +67,7 @@ export function clusterAlignmentTsv(
 }
 
 export type Counterpart = {
+  sameLocusEvidence?: 'same record' | 'matching annotation';
   role: 'query' | 'result';
   source: string;
   genus: string;
@@ -112,6 +114,12 @@ export function syntenicCounterparts(
       track.genes
         .filter((g) => g.name === name)
         .forEach((gene) => {
+          const locus = annotatedLocus(
+            track.genus,
+            track.species,
+            track.chromosome,
+            gene,
+          );
           const counterparts: Counterpart[] = [];
           if (gene.column !== null) {
             cluster.tracks
@@ -120,7 +128,27 @@ export function syntenicCounterparts(
                 other.genes
                   .filter((g) => g.column === gene.column)
                   .forEach((g) => {
+                    const sameRecord =
+                      other.source === track.source &&
+                      g.name === gene.name &&
+                      other.chromosome === track.chromosome;
+                    const sameAnnotation =
+                      locus &&
+                      locus ===
+                        annotatedLocus(
+                          other.genus,
+                          other.species,
+                          other.chromosome,
+                          g,
+                        );
                     counterparts.push({
+                      ...(sameRecord
+                        ? { sameLocusEvidence: 'same record' as const }
+                        : sameAnnotation
+                          ? {
+                              sameLocusEvidence: 'matching annotation' as const,
+                            }
+                          : {}),
                       role: other.role,
                       source: other.source,
                       genus: other.genus,

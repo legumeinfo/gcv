@@ -114,7 +114,7 @@ export class PanelService {
 
   openFamilyDetail(
     stackID: string,
-    family: { id: string; name: string },
+    family: { id: string; name: string; familyBase: string | null },
   ): string {
     const config = fromDetails.familyDetailConfigFactory(family);
     this._stackItem(config, stackID);
@@ -215,7 +215,20 @@ export class PanelService {
       geneOver: this._geneTooltip.bind(this),
     };
     return queryTracks.map((query) => {
-      const config = fromViewers.plotConfigFactory(type, track, query, outputs);
+      const others = queryTracks.filter(
+        (t) => t !== query && t.name === query.name,
+      );
+      const label = [query.name];
+      if (others.length) label.push(query.source);
+      if (others.some((t) => t.source === query.source))
+        label.push(query.genes[0]);
+      const config = fromViewers.plotConfigFactory(
+        type,
+        track,
+        query,
+        outputs,
+        label.join(' · '),
+      );
       this._stackItem(config, plotStackID);
       return config.id;
     });

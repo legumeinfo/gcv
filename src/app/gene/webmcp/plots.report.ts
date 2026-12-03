@@ -1,7 +1,9 @@
+import {
+  plotPositions,
+  plotLocusEvidence,
+} from '@gcv/gene/models/plot-positions';
 // Dot plots as data: every pair of genes from the same family, one on a
-// reference (a query track, or a whole query chromosome) and one on the plotted
-// track. The viewer places a pair at the genes' midpoints when every gene has
-// loaded, and at their indices on the tracks otherwise; so does this report.
+// reference and one on the plotted track. Both views use the same axis units.
 import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
 import { Gene, Plot, Track } from '@gcv/gene/models';
 
@@ -16,7 +18,12 @@ export type DotPlotPair = {
 export type DotPlotReport = {
   reference: TrackSummary;
   plotted: TrackSummary;
-  positions: 'coordinates' | 'indices';
+  positions: 'coordinates' | 'indices' | 'mixed';
+  axisUnits: {
+    reference: 'coordinates' | 'indices';
+    plotted: 'coordinates' | 'indices';
+  };
+  sameLocusEvidence?: 'same record' | 'matching annotation';
   pairs: number;
   sharedFamilies: number;
   // Spearman's rank correlation of the pairs' positions: near 1 for collinear
@@ -86,26 +93,23 @@ export function dotPlotReport(
   maxPairs: number,
 ): DotPlotReport {
   const { reference, sequence } = plot;
-  const referenceGene = (i: number) =>
-    genes.get(geneID(reference.genes[i], reference.source));
-  const plottedGene = (j: number) =>
-    genes.get(geneID(sequence.genes[j], sequence.source));
-  const located = plot.pairs.every(
-    ({ i, j }) =>
-      referenceGene(i) !== undefined && plottedGene(j) !== undefined,
-  );
-  const midpoint = (g: Gene) => (g.fmin + g.fmax) / 2;
+  const lookup = (name: string, source: string) =>
+    genes.get(geneID(name, source));
+  const axes = plotPositions(plot, lookup);
   const pairs: DotPlotPair[] = plot.pairs.map(({ i, j }) => ({
     family: reference.families[i],
     referenceGene: reference.genes[i],
-    referencePosition: located ? midpoint(referenceGene(i)) : i,
+    referencePosition: axes.reference.position(i),
     plottedGene: sequence.genes[j],
-    plottedPosition: located ? midpoint(plottedGene(j)) : j,
+    plottedPosition: axes.plotted.position(j),
   }));
   return {
     reference: summary(reference),
     plotted: summary(sequence),
-    positions: located ? 'coordinates' : 'indices',
+    positions:
+      axes.reference.unit === axes.plotted.unit ? axes.reference.unit : 'mixed',
+    axisUnits: { reference: axes.reference.unit, plotted: axes.plotted.unit },
+    sameLocusEvidence: plotLocusEvidence(plot, lookup),
     pairs: pairs.length,
     sharedFamilies: new Set(pairs.map((p) => p.family)).size,
     rankCorrelation: rankCorrelation(

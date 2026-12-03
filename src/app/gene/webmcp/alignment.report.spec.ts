@@ -186,3 +186,36 @@ describe('inserted genes', () => {
     expect(q1.counterparts.map((c) => c.gene)).toEqual(['v1']);
   });
 });
+
+it('identifies a source mirror by its annotated locus and keeps a coordinate conflict unresolved', () => {
+  const name = 'glyma.Wm82.gnm2.ann1.Glyma.x';
+  const chr = 'glyma.Wm82.gnm2.Gm13';
+  const t = track({ name: chr, genes: [name] });
+  const mirror = { ...t, source: 'glycine' };
+  const records = new Map<string, Gene>(
+    [t, mirror].map((tr) => [
+      geneID(name, tr.source),
+      {
+        name,
+        source: tr.source,
+        chromosome: chr,
+        family: 'f',
+        fmin: 10,
+        fmax: 20,
+        strand: 1,
+      },
+    ]),
+  );
+  const counterparts = () =>
+    syntenicCounterparts(
+      clusterAlignments([['f']], [t, mirror], new Set([t, mirror]), records),
+      name,
+      'lis',
+    )[0].counterparts;
+  expect(counterparts()[0]).toMatchObject({
+    source: 'glycine',
+    sameLocusEvidence: 'matching annotation',
+  });
+  records.get(geneID(name, 'glycine')).strand = -1;
+  expect(counterparts()[0].sameLocusEvidence).toBeUndefined();
+});

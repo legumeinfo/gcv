@@ -1,3 +1,5 @@
+import { scopedLegendKeys } from '@gcv/gene/components/viewers/micro-legend/micro-legend.shim';
+import { familyDetailConfigFactory } from '@gcv/gene/components/details/family/family-detail.layout';
 import { Plot } from '@gcv/gene/models';
 import { AppConfig, Server } from '@gcv/core/models';
 import {
@@ -178,4 +180,19 @@ it('applies a same-locus merge only to the chromosome pair in its source', () =>
   expect(
     fig.manifest.tracks.find((t) => t.mergedWith !== undefined),
   ).toMatchObject({ source: 'lis', mergedWith: 'gnm2.Chr1' });
+});
+
+it('keeps legend clicks and detail panels scoped when both family bases reuse an identifier', () => {
+  const duplicated = ['lis', 'lis_fam3'].map((source) => ({
+    ...tracks[0],
+    source,
+    families: ['F', 'F'],
+    genes: ['x', 'y'],
+  }));
+  const keys = scopedLegendKeys(duplicated).filter((k) => k.id === 'F');
+  expect(keys.map((k) => k.name)).toEqual(['F · legfed', 'F · fam3']);
+  expect(new Set(keys.map((k) => familyDetailConfigFactory(k).id)).size).toBe(
+    2,
+  );
+  expect(keys.map((k) => k.sources)).toEqual([['lis'], ['lis_fam3']]);
 });

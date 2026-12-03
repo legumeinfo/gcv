@@ -76,7 +76,14 @@ export class Micro extends Visualizer {
     } else if (Object.prototype.hasOwnProperty.call(event.targets, 'family')) {
       const selectors = [];
       event.targets.family.split(',').forEach((f) => {
-        selectors.push("[data-family='" + f + "']");
+        selectors.push(
+          "[data-family='" +
+            CSS.escape(f) +
+            "']" +
+            (event.targets.source
+              ? "[data-source='" + CSS.escape(event.targets.source) + "']"
+              : ''),
+        );
       });
       selection = this.viewer.selectAll(selectors.join(', '));
     } else if (

@@ -28,14 +28,21 @@ export class AgentHighlight {
   }
 
   show({ genes, families }: { genes: string[]; families: string[] }): void {
-    this.clear();
+    const targets = [];
     // a viewer reads one kind of target per event
     if (genes.length > 0) {
-      this._targets.push({ genes });
+      targets.push({ genes });
     }
     if (families.length > 0) {
-      this._targets.push({ family: families.join(',') });
+      targets.push({ family: families.join(',') });
     }
+    this.showTargets(targets);
+  }
+
+  showTargets(targets: BusEvent['targets'][]): void {
+    this.clear();
+    if (!targets.length) return;
+    this._targets = targets;
     this._publish('select');
     // the user's pointer leaving something ends the viewers' hover state,
     // which would otherwise leave the agent's genes marked for the next hover

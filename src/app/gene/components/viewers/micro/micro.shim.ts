@@ -1,3 +1,5 @@
+import { familyBase } from '@gcv/core/models/params/source.model';
+import { familyKey } from '@gcv/gene/models/family-scope';
 import { genesBySource } from '@gcv/gene/models/shims';
 
 // takes an array of alignment segment identifiers and returns an array of
@@ -136,7 +138,12 @@ function _tracksToData(tracks, genes, omittedFamilies) {
         if (gene.strand != undefined) {
           gene.strand *= t.orientations[i];
         }
-        if (omittedFamilySet.has(gene.family)) {
+        if (
+          omittedFamilySet.has(
+            familyKey(familyBase(t.source) ?? null, gene.family),
+          ) ||
+          omittedFamilySet.has(gene.family)
+        ) {
           gene['glyph'] = 'circle';
         }
         track.genes.push(gene);

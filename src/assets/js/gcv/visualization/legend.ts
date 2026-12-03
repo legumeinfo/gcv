@@ -21,12 +21,19 @@ export class Legend extends Visualizer {
     const selector = this.options.selector;
     let selection;
     if (Object.prototype.hasOwnProperty.call(event.targets, selector)) {
-      const selectors = [];
-      event.targets[selector].split(',').forEach((f) => {
-        selectors.push('[data-' + selector + "='" + f + "']"); // orphans
-        selectors.push('[data-' + selector + "*='" + f + "']"); // singletons
+      const ids = event.targets[selector].split(',');
+      selection = this.viewer.selectAll('.legend').filter(function () {
+        const members = (this.getAttribute('data-' + selector) ?? '').split(
+          ',',
+        );
+        const sources = this.getAttribute('data-sources');
+        return (
+          ids.some((id) => members.includes(id)) &&
+          (!sources ||
+            !event.targets.source ||
+            JSON.parse(sources).includes(event.targets.source))
+        );
       });
-      selection = this.viewer.selectAll(selectors.join(', '));
     }
     // (un)fade the (un)selected elements
     switch (event.type) {
@@ -128,6 +135,14 @@ export class Legend extends Visualizer {
       if (membersSelector !== undefined) {
         event.targets[membersSelector] = f[membersSelector];
       }
+      if (f.sources)
+        return () =>
+          f.sources.forEach((source) =>
+            eventBus.publish({
+              ...event,
+              targets: { [selector]: f.id, source },
+            }),
+          );
       return () => eventBus.publish(event);
     };
     // add a key gorup to handle mouse events
@@ -135,6 +150,7 @@ export class Legend extends Visualizer {
       .append('g')
       .attr('class', 'legend')
       .attr('data-' + selector, f.id)
+      .attr('data-sources', f.sources ? JSON.stringify(f.sources) : null)
       .style('cursor', 'pointer')
       .on('mouseover', () => this.setTimeout(publishKeyEvent('select')))
       .on('mouseout', () => this.clearTimeout(publishKeyEvent('deselect')))
@@ -157,17 +173,22 @@ export class Legend extends Visualizer {
     }
     shape
       .style('fill', () => {
-        if (f === this.options.blank || f === this.options.blankDashed) {
+        if (
+          f.kind === 'singleton' ||
+          f.kind === 'orphan' ||
+          f === this.options.blank ||
+          f === this.options.blankDashed
+        ) {
           return '#FFFFFF';
         }
         return this.colors(f.id);
       })
       .attr('class', () => {
-        if (this.options.highlight.indexOf(f.name) !== -1) {
+        if (this.options.highlight.indexOf(f.highlightId ?? f.name) !== -1) {
           return 'focus';
-        } else if (f === this.options.blank) {
+        } else if (f.kind === 'singleton' || f === this.options.blank) {
           return 'single';
-        } else if (f === this.options.blankDashed) {
+        } else if (f.kind === 'orphan' || f === this.options.blankDashed) {
           return 'no_fam';
         }
         return '';
@@ -196,7 +217,7 @@ export class Legend extends Visualizer {
         checkbox.attr('checked', true);
       }
       checkbox.node().onclick = function () {
-        obj.options.checkboxCallback(f.id, this.checked);
+        obj.options.checkboxCallback(f.id, this.checked, f);
       };
     }
     // implement the resize function

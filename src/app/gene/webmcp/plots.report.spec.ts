@@ -1,3 +1,4 @@
+import { plotShim } from '@gcv/gene/components/viewers/plot/plot.shim';
 import { Gene, Plot, Track } from '@gcv/gene/models';
 import { ClusterMixin } from '@gcv/gene/models/mixins';
 import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
@@ -71,14 +72,38 @@ describe('dotPlotReport', () => {
     expect(report.rankCorrelation).toBeLessThan(-0.9);
   });
 
-  it('falls back to gene indices until every gene has loaded', () => {
+  it('uses gene indices only on the axis with missing coordinates', () => {
     const genes = new Map(genesAt(reference, [0, 1000, 2000, 3000]));
     const report = dotPlotReport(plot, genes, 2);
-    expect(report.positions).toBe('indices');
+    expect(report.positions).toBe('mixed');
+    expect(report.axisUnits).toEqual({
+      reference: 'coordinates',
+      plotted: 'indices',
+    });
     expect(report.pairList[0]).toMatchObject({
-      referencePosition: 0,
+      referencePosition: 50,
       plottedPosition: 3,
+    });
+    const drawn = plotShim(plot, [...genes.values()]);
+    expect(drawn.reference_name).toContain('(bp)');
+    expect(drawn.chromosome_name).toContain('(gene index)');
+    expect(drawn.genes[0]).toMatchObject({
+      x: report.pairList[0].plottedPosition,
+      y: report.pairList[0].referencePosition,
     });
     expect(report.omittedPairs).toBe(2);
   });
+});
+
+it('distinguishes self plots and exact source mirrors from independent evidence', () => {
+  const a = track('glyma.Wm82.gnm2.Gm13', ['F', 'G']);
+  a.genes = ['glyma.Wm82.gnm2.ann1.a', 'glyma.Wm82.gnm2.ann1.b'];
+  const b = { ...a, source: 'glycine' };
+  const genes = new Map([...genesAt(a, [0, 200]), ...genesAt(b, [0, 200])]);
+  const report = (other: typeof a) =>
+    dotPlotReport(new Plot(a, other), genes, 1);
+  expect(report(a).sameLocusEvidence).toBe('same record');
+  expect(report(b).sameLocusEvidence).toBe('matching annotation');
+  genes.delete(geneID(a.genes[0], 'glycine'));
+  expect(report(b).sameLocusEvidence).toBeUndefined();
 });

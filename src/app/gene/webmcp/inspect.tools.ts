@@ -167,7 +167,7 @@ const getFamilySummary = defineGcvWebMcpTool({
   name: 'get_family_summary',
   title: 'Get gene family summary',
   description:
-    "Summarizes the gene families in the micro-synteny view. Families are grouped by familyBase and family ID. For each family with two or more source records, it reports gene counts by source and species, track count, most copies on one track, tandem arrays (adjacent copies), presence on query tracks, and viewer color. singletonFamilies identifies one-record families by base and ID. orphans counts genes without a family. Gene and species counts include each source record once. recordsBySource gives the breakdown. distinctAnnotatedLoci counts fully qualified genes with matching species, chromosome, coordinates and strand across sources, and is null when annotations are incomplete. With 'family', lists that family's genes on every track instead.",
+    "Summarizes the gene families in the micro-synteny view. Families are grouped by familyBase and family ID. For each family with two or more source records, it reports gene counts by source and species, track count, most copies on one track, observed tandem arrays (adjacent copies), distinctTandemArrays for verified distinct observed runs (null for incomplete identity or conflicting membership), presence on query tracks, and viewer color. singletonFamilies identifies one-record families by base and ID. orphans counts genes without a family. Gene and species counts include each source record once. recordsBySource gives the breakdown. distinctAnnotatedLoci counts fully qualified genes with matching species, chromosome, coordinates and strand across sources, and is null when annotations are incomplete. With 'family', lists that family's genes on every track instead.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -236,7 +236,7 @@ const getDotPlotPairs = defineGcvWebMcpTool({
   name: 'get_dot_plot_pairs',
   title: 'Get dot plot pairs',
   description:
-    "Reads the dot plots of a micro-synteny track: every pair of same-family genes between the track and a reference, with the genes' positions. A 'local' plot compares the track with each query track of its cluster; a 'global' plot with each whole query chromosome, which finds homologs of the track's genes beyond the query neighborhood. Each plot reports Spearman's rank correlation of the pair positions: near 1 is a collinear (syntenic) arrangement, near -1 an inverted one, near 0 none. Name the track by chromosome; add cluster, a gene on it, or source when the chromosome has several tracks.",
+    "Reads the dot plots of a micro-synteny track: every pair of same-family genes between the track and a reference, with the genes' positions. A 'local' plot compares the track with each query track of its cluster; a 'global' plot with each whole query chromosome, which finds homologs of the track's genes beyond the query neighborhood. axisUnits identifies the unit independently on each axis. sameLocusEvidence identifies self or verified mirror plots. Each plot reports Spearman's rank correlation of the pair positions: near 1 is a collinear (syntenic) arrangement, near -1 an inverted one, near 0 none. Name the track by chromosome; add cluster, a gene on it, or source when the chromosome has several tracks.",
   inputSchema: {
     type: 'object',
     properties: {
