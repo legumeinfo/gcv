@@ -96,8 +96,8 @@ describe('clusterAlignmentTsv', () => {
     const rows = clusterAlignmentTsv(cluster, coverage)
       .split('\n')
       .map((r) => r.split('\t'));
-    expect(rows[0].at(-1)).toBe('searchCoverage');
-    expect(JSON.parse(rows[1].at(-1))).toEqual(coverage);
+    expect(rows[0][rows[0].length - 1]).toBe('searchCoverage');
+    expect(JSON.parse(rows[1][rows[1].length - 1])).toEqual(coverage);
     expect(rows.every((row) => row.length === rows[0].length)).toBe(true);
   });
 
