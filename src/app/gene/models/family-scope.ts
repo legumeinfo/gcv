@@ -16,3 +16,15 @@ export function familyBasesFor(
     ),
   ];
 }
+
+export function tracksInFamilyScope<T extends Pick<Track, 'source'>>(
+  tracks: T[],
+  source?: string,
+  base?: string,
+): T[] {
+  return tracks.filter(
+    (t) =>
+      (source === undefined || t.source === source) &&
+      (base === undefined || familyBase(t.source) === base),
+  );
+}

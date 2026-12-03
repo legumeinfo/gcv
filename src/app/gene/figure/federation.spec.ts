@@ -1,3 +1,4 @@
+import { tracksInFamilyScope } from '@gcv/gene/models/family-scope';
 import { scopedLegendKeys } from '@gcv/gene/components/viewers/micro-legend/micro-legend.shim';
 import { familyDetailConfigFactory } from '@gcv/gene/components/details/family/family-detail.layout';
 import { Plot } from '@gcv/gene/models';
@@ -189,6 +190,10 @@ it('keeps legend clicks and detail panels scoped when both family bases reuse an
     families: ['F', 'F'],
     genes: ['x', 'y'],
   }));
+  expect(
+    tracksInFamilyScope(duplicated, undefined, 'fam3').map((t) => t.source),
+  ).toEqual(['lis_fam3']);
+  expect(tracksInFamilyScope(duplicated, 'lis', 'fam3')).toEqual([]);
   const keys = scopedLegendKeys(duplicated).filter((k) => k.id === 'F');
   expect(keys.map((k) => k.name)).toEqual(['F · legfed', 'F · fam3']);
   expect(new Set(keys.map((k) => familyDetailConfigFactory(k).id)).size).toBe(

@@ -1,5 +1,9 @@
 import { familyBase as baseFor } from '@gcv/core/models/params/source.model';
-import { familyKey, familyBasesFor } from '@gcv/gene/models/family-scope';
+import {
+  familyKey,
+  familyBasesFor,
+  tracksInFamilyScope,
+} from '@gcv/gene/models/family-scope';
 import { geneSourceInView } from './lookup';
 // WebMCP tools that change what the user sees in the gene view without
 // changing its analysis: highlighting, panels, family emphasis and downloads.
@@ -182,11 +186,7 @@ const highlightInView = defineGcvWebMcpTool({
     // the viewers redraw as gene positions load, which ends a highlight
     const clusters = await alignments(context, signal);
     const tracks = clusters.flatMap((c) => c.tracks);
-    const scoped = tracks.filter(
-      (t) =>
-        (source === undefined || t.source === source) &&
-        (familyBase === undefined || baseFor(t.source) === familyBase),
-    );
+    const scoped = tracksInFamilyScope(tracks, source, familyBase);
     const names = scoped.flatMap((t) => t.genes.map((g) => g.name));
     const resolved: string[] = [],
       knownFamilies: string[] = [],
@@ -458,9 +458,7 @@ const setFamilyEmphasis = defineGcvWebMcpTool({
     const familyService = inject(FamilyService);
     await settledView(context, signal);
     const { tracks } = await viewTracks(context);
-    const scoped = tracks.filter(
-      (t) => source === undefined || source === t.source,
-    );
+    const scoped = tracksInFamilyScope(tracks, source, familyBase);
     const key = (f: string) => familyKey(resolveFamilyBase(f, scoped), f);
     const omit = deemphasize.map(key);
     const restoreKeys = restore.map(key);
