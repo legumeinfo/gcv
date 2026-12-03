@@ -33,7 +33,7 @@ function combineAlignments(
 export function combineAlignmentIntervals(
   alignments: InternalAlignment[],
   intervals: Array<[number, number, number]>,
-): InternalAlignment {
+): MergedInternalAlignment {
   const l = alignments[0].coordinates.length;
   const alignment = {
     coordinates: Array(l).fill(null),
@@ -66,7 +66,7 @@ export function combineAlignmentIntervals(
         },
       );
       // if the flanks are from the same alignment, fill from there if possible
-      if (prevI == i && alignmentGapScores[i].every((s) => s != null)) {
+      if (prevI == i && alignmentGapScores[i][0].every((s) => s != null)) {
         spliceAlignment(gapBegin, gapEnd, i);
         // otherwise pick the highest scoring fill
         // TODO: should this consider inversion size?
