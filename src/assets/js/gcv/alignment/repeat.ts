@@ -1,7 +1,11 @@
 // library
 import { matrix, setOption, sum } from '../common';
 import { Alignment, InternalAlignment, Scores, Traceback } from './models';
-import { computeScore, mergeAlignments } from './utils';
+import {
+  computeOrientationPenalties,
+  computeScore,
+  mergeAlignments,
+} from './utils';
 
 /**
  * Given a matrix, a column index, and a threshold, the function returns the
@@ -204,10 +208,11 @@ export function repeat<T>(
   setOption(options, 'reversals', true);
   setOption(options, 'inversions', 2);
   setOption(options, 'carryover', true);
+  setOption(options, 'strands', null);
 
   // perform forward and reverse alignments
   const forward = sequence;
-  const forwardAlignments = align(
+  let forwardAlignments = align(
     reference,
     forward,
     options.scores,
@@ -216,7 +221,7 @@ export function repeat<T>(
   );
   const reverse =
     options.reversals || options.inversions ? [...forward].reverse() : [];
-  const reverseAlignments = align(
+  let reverseAlignments = align(
     reference,
     reverse,
     options.scores,
@@ -228,6 +233,23 @@ export function repeat<T>(
     coordinates.reverse();
     scores.reverse();
   });
+
+  if (options.strands) {
+    const penalize = (a: InternalAlignment, orientation: 1 | -1) => ({
+      ...a,
+      orientationPenalties: computeOrientationPenalties(
+        reference,
+        forward,
+        a,
+        options.strands,
+        orientation,
+        options.scores,
+        options.omit,
+      ),
+    });
+    forwardAlignments = forwardAlignments.map((a) => penalize(a, 1));
+    reverseAlignments = reverseAlignments.map((a) => penalize(a, -1));
+  }
 
   // merge alignments
   const alignments = mergeAlignments(
@@ -244,7 +266,7 @@ export function repeat<T>(
       alignment: a.coordinates,
       orientations: a.orientations,
       segments: a.segments,
-      score: sum(a.scores),
+      score: a.maxScore ?? sum(a.scores),
     };
   });
 

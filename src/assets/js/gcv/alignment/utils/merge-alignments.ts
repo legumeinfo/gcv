@@ -13,16 +13,23 @@ function combineAlignments(
   intervals: Interval[],
 ): InternalAlignment {
   const l = alignments[0].coordinates.length;
+  const orientationPenalties = Array(l).fill(0);
   const alignment = {
     coordinates: Array(l).fill(null),
     scores: Array(l).fill(null),
+    orientationPenalties,
   };
   alignments.forEach((a, i) => {
     const [begin, end] = intervals[i];
     const coordinates = a.coordinates.slice(begin, end + 1);
     const scores = a.scores.slice(begin, end + 1);
+    const penalties = (a.orientationPenalties || orientationPenalties).slice(
+      begin,
+      end + 1,
+    );
     alignment.coordinates.splice(begin, end + 1 - begin, ...coordinates);
     alignment.scores.splice(begin, end + 1 - begin, ...scores);
+    alignment.orientationPenalties.splice(begin, end + 1 - begin, ...penalties);
   });
   return alignment;
 }
@@ -65,15 +72,22 @@ export function combineAlignmentIntervals(
           return [a.scores.slice(gapBegin, gapEnd + 1), j];
         },
       );
+      const alignmentGapPenalties = alignments.map((a) =>
+        sum((a.orientationPenalties || []).slice(gapBegin, gapEnd + 1)),
+      );
       // if the flanks are from the same alignment, fill from there if possible
-      if (prevI == i && alignmentGapScores[i][0].every((s) => s != null)) {
+      if (
+        prevI == i &&
+        alignmentGapScores[i][0].every((s) => s != null) &&
+        !alignmentGapPenalties[i]
+      ) {
         spliceAlignment(gapBegin, gapEnd, i);
         // otherwise pick the highest scoring fill
         // TODO: should this consider inversion size?
       } else {
         const alignmentGapWeights = alignmentGapScores
           .filter(([scores, j]) => scores.every((s) => s != null))
-          .map(([scores, j]) => [sum(scores), j]);
+          .map(([scores, j]) => [sum(scores) - alignmentGapPenalties[j], j]);
         const weights = alignmentGapWeights.map(([weight, j]) => weight);
         const indexes = alignmentGapWeights.map(([weight, j]) => j);
         const j = weights.indexOf(Math.max(...weights));
@@ -398,9 +412,23 @@ function reversalsAndInversions<T>(
   // use weighted interval scheduling dynamic program to find a set of cut
   // intervals that generates the highest scoring alignment
   const breakpoint = weightedForwardIntervals.length;
-  const weightedIntervals = weightedForwardIntervals.concat(
-    weightedReverseIntervals,
-  );
+  const competing = (
+    intervals: Array<WeightedInterval>,
+    alignment: InternalAlignment,
+  ): Array<WeightedInterval> =>
+    intervals.map(([begin, end, weight]): WeightedInterval => [
+      begin,
+      end,
+      Math.max(
+        0,
+        weight -
+          sum((alignment.orientationPenalties || []).slice(begin, end + 1)),
+      ),
+    ]);
+  const weightedIntervals = competing(
+    weightedForwardIntervals,
+    flatForward,
+  ).concat(competing(weightedReverseIntervals, flatReverse));
   const optimalIntervals = weightedIntervalScheduling(
     weightedIntervals,
     breakpoint,
@@ -422,7 +450,6 @@ function reversalsAndInversions<T>(
     alignments,
     alignmentIndexedOptimalIntervals,
   );
-
   return alignment;
 }
 
@@ -585,6 +612,25 @@ export function mergeAlignments<T>(
         alignment = inversionsOnly(...args);
       }
       // else handled by "just save the forward alignments"
+      const penalized = (a: InternalAlignment): boolean =>
+        (a.orientationPenalties || []).some((p) => p !== 0);
+      if (
+        overlapForwardAlignments.some(penalized) ||
+        overlapReverseAlignments.some(penalized)
+      ) {
+        const unpenalized = (as: InternalAlignment[]): InternalAlignment[] =>
+          as.map((a) => ({ ...a, orientationPenalties: undefined }));
+        const strandBlind = reversalsAndInversions(
+          sequence,
+          unpenalized(overlapForwardAlignments),
+          overlapForwardIntervals,
+          unpenalized(overlapReverseAlignments),
+          overlapReverseIntervals,
+          inversions,
+          threshold,
+        );
+        alignment.maxScore = sum(strandBlind.scores);
+      }
       alignments.push(alignment);
     }
   });
