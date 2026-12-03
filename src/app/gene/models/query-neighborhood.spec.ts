@@ -1,8 +1,11 @@
 import { AppConfig, Server } from '@gcv/core/models';
 import {
+  getClusteredAndAlignedSearchMicroTracks,
   getClusteredAndAlignedSelectedMicroTracks,
   getClusteredSelectedMicroTracks,
+  microTrackStrands,
 } from '@gcv/gene/store/selectors/micro-tracks/clustered-and-aligned-micro-tracks.selector';
+import { geneID } from '@gcv/gene/store/reducers/gene.reducer';
 import { queryNeighborhoods } from './query-neighborhood';
 import { Track } from './track.model';
 
@@ -75,6 +78,68 @@ it('weights a verified neighborhood once in clustering and HMM training in eithe
 it('uses the single-query alignment for two copies even when all families are singletons', () => {
   expect(align([gm13, mirror]).consensuses).toEqual([gm13.families]);
 });
+
+it.each(['repeat', 'smith-waterman'])(
+  'uses the strands of each source at the score cutoff with %s',
+  (algorithm) => {
+    const query = neighborhood('Ref', 'R R R S');
+    const mirroredQuery = { ...query, source: 'lis' };
+    const selected = align([query, mirroredQuery]);
+    const target = { ...neighborhood('Target', 'R S R R R'), cluster: 0 };
+    const opposite = { ...target, source: 'lis' };
+    const genes = [query, mirroredQuery, target, opposite].flatMap((t) =>
+      t.genes.map((name, i) => ({
+        name,
+        source: t.source,
+        family: t.families[i],
+        chromosome: t.name,
+        fmin: i * 10,
+        fmax: i * 10 + 5,
+        strand: t === opposite ? -1 : 1,
+      })),
+    );
+    const state = {
+      ids: genes.map((g) => geneID(g)),
+      entities: Object.fromEntries(genes.map((g) => [geneID(g), g])),
+      loading: [],
+      loaded: [],
+      failed: [],
+    };
+    const params = {
+      algorithm,
+      match: 10,
+      mismatch: -1,
+      gap: -1,
+      threshold: 25,
+      score: 40,
+    };
+    for (const results of [
+      [target, opposite],
+      [opposite, target],
+    ]) {
+      const strands = microTrackStrands(state, results, selected);
+      const aligned = getClusteredAndAlignedSearchMicroTracks.projector(
+        results,
+        selected,
+        params,
+        strands,
+      );
+      expect(aligned).toHaveLength(2);
+      // Four reverse family matches score 40. Strand evidence favors drawing three
+      // forward matches in Glycine, while LIS supports the reverse arrangement.
+      expect(aligned.find((t) => t.source === 'glycine')).toMatchObject({
+        alignment: [null, null, 0, 1, 2],
+        orientations: [null, null, 1, 1, 1],
+        score: 40,
+      });
+      expect(aligned.find((t) => t.source === 'lis')).toMatchObject({
+        alignment: [null, 3, 2, 1, 0],
+        orientations: [null, -1, -1, -1, -1],
+        score: 40,
+      });
+    }
+  },
+);
 
 it('keeps different and unresolved neighborhoods as independent query inputs', () => {
   for (const change of [

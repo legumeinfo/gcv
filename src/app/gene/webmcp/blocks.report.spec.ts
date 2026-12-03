@@ -96,6 +96,26 @@ describe('macroSyntenyReport', () => {
     blocks: [...original.blocks].reverse(),
   };
   const complete = { lis: 'loaded', phaseolus: 'loaded' } as const;
+  it('retains identical spans on distinct target chromosomes when only one chromosome is mirrored', () => {
+    const first = target(chr, 'vulgaris', [{ i: 1, j: 3 }]);
+    const second = { ...first, chromosome: chr + 'b' };
+    const mirroredFirst = { ...first, chromosomeSource: 'phaseolus' };
+    for (const rows of [
+      [first, second, mirroredFirst],
+      [mirroredFirst, second, first],
+    ]) {
+      const { summary } = macroSyntenyReport(query, rows, genes, 10, complete);
+      // Each of g1, g2 and g3 is covered twice in this assembly.
+      expect(summary.byAssembly).toMatchObject([
+        {
+          distinctBlocks: 2,
+          queryGenesCovered: 3,
+          meanDepth: 2,
+        },
+      ]);
+      expect(summary.bySpecies).toMatchObject([{ meanDepth: 2 }]);
+    }
+  });
   it('counts mirrored calls once, retains true overlaps within a source and leaves details source-qualified', () => {
     const report = macroSyntenyReport(
       query,

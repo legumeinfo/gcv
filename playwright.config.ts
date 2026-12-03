@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const federationURL = process.env.GCV_FEDERATION_URL;
+
 /**
  * Playwright configuration for GCV (Genome Context Viewer) integration tests.
  * @see https://playwright.dev/docs/test-configuration
@@ -26,7 +28,7 @@ export default defineConfig({
   // Shared settings for all projects
   use: {
     // Base URL for all tests - Angular dev server
-    baseURL: process.env.BASE_URL || 'http://localhost:4200',
+    baseURL: federationURL || process.env.BASE_URL || 'http://localhost:4200',
 
     // Default viewport size (1080p)
     viewport: { width: 1920, height: 1080 },
@@ -67,10 +69,12 @@ export default defineConfig({
   ],
 
   // Run local dev server before starting tests
-  webServer: {
-    command: 'npm start',
-    url: 'http://localhost:4200',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120000,
-  },
+  webServer: federationURL
+    ? undefined
+    : {
+        command: 'npm start',
+        url: 'http://localhost:4200',
+        reuseExistingServer: !process.env.CI,
+        timeout: 120000,
+      },
 });

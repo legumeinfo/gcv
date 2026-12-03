@@ -1,6 +1,6 @@
 # GCV Integration Tests (Playwright)
 
-Browser tests that drive the real app against a **real backend** and assert on the rendered DOM. **13 tests / 5 files.**
+Browser tests drive the app against a real backend and check the rendered views and WebMCP reports.
 
 ```bash
 npm run test:e2e          # headless (Chromium)
@@ -27,6 +27,27 @@ The dangerous regressions here aren't crashes — they're a clean render of inac
 | legend fit (layout)              | the legend column fits its widest entry and keeps the user's splitter position                    | legends clipped, or wasted width taken from the viewers |
 
 `macro-synteny-viewer.spec.ts`, `micro-synteny-viewer.spec.ts`, `micro-plot-viewer.spec.ts`, `micro-multi-cluster.spec.ts`, `legend-fit.spec.ts`. Roadmap (Tier 2, deep-link reproducibility, param→URL) tracked in project memory.
+
+## Federated portal
+
+The federation suite runs against a deployed local portal with the `local-glycine`,
+`local-lis` and `local-lis-fam3` datasets. From the GCV checkout, run:
+
+```bash
+GCV_FEDERATION_URL=http://localhost:18080 npm run test:e2e -- federation.spec.ts
+```
+
+It compares the same Wm82 query with and without its LIS copy, opens the
+same gene from two family bases, and interrupts one browser request to check
+partial search coverage. It checks the reported scores, loci, alignments and
+source identities without pinning the number of hits in a particular dump.
+The suite is skipped unless `GCV_FEDERATION_URL` is set.
+
+Two cases document outstanding WebMCP regressions. One compares an alignment
+requested while gene records are delayed with the final alignment. The other
+checks the cluster's excluded sources in a TSV downloaded from a ready view.
+Both mark only the final comparison as an expected failure. An unexpected pass
+flags the case for promotion to a passing regression test.
 
 ## Conventions
 
