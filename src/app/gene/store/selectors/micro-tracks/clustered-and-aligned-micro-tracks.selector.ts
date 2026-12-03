@@ -1,9 +1,16 @@
 // NgRx
 import { createSelector, createSelectorFactory } from '@ngrx/store';
 // store
+import {
+  geneID,
+  State as GeneState,
+} from '@gcv/gene/store/reducers/gene.reducer';
 import { State } from '@gcv/gene/store/reducers/micro-tracks.reducer';
 import * as fromParams from '@gcv/gene/store/selectors/params';
-import { getSelectedGenesLoaded } from '@gcv/gene/store/selectors/gene';
+import {
+  getSelectedGenesLoaded,
+  selectGeneState,
+} from '@gcv/gene/store/selectors/gene';
 import { selectMicroTracksState } from './micro-tracks-state.selector';
 import {
   getSelectedMicroTracks,
@@ -12,7 +19,12 @@ import {
 // app
 import * as clustering from '@gcv-assets/js/clustering';
 import { GCV } from '@gcv-assets/js/gcv';
-import { arrayFlatten, memoizeArray, memoizeObject } from '@gcv/core/utils';
+import {
+  arrayFlatten,
+  memoizeArray,
+  memoizeObject,
+  memoizeValue,
+} from '@gcv/core/utils';
 import {
   ALIGNMENT_ALGORITHM_MAP,
   MICRO_ORDER_ALGORITHM_MAP,
@@ -22,6 +34,11 @@ import { Track } from '@gcv/gene/models';
 import { AlignmentParams, ClusteringParams } from '@gcv/gene/models/params';
 import { AlignmentMixin, ClusterMixin } from '@gcv/gene/models/mixins';
 import { familyCountMap } from '@gcv/gene/models/shims';
+
+type MicroTrackStrands = {
+  reference: (number | null)[][];
+  sequence: (number | null)[][];
+};
 
 // clustered
 
@@ -267,6 +284,55 @@ export const getActiveSearchMicroTracks = createSelectorFactory(memoizeArray)(
   },
 );
 
+export function microTrackStrands(
+  state: GeneState,
+  searchTracks: (Track & ClusterMixin)[],
+  { consensuses, tracks }: { consensuses: string[][]; tracks: any[] },
+): MicroTrackStrands | null {
+  const failed = new Set(state.failed.map((id) => geneID(id)));
+  const settled = (track: Track): boolean =>
+    track.genes.every((name) => {
+      const id = geneID(name, track.source);
+      return id in state.entities || failed.has(id);
+    });
+  if (!tracks.every(settled) || !searchTracks.every(settled)) {
+    return null;
+  }
+  const strandOf = (track: Track, name: string): number | null => {
+    const id = geneID(name, track.source);
+    return id in state.entities ? state.entities[id].strand : null;
+  };
+  const reference = consensuses.map((consensus, i) => {
+    const strands = Array(consensus.length).fill(undefined);
+    tracks
+      .filter((t) => t.cluster === i)
+      .forEach((t) =>
+        t.genes.forEach((name, j) => {
+          const column = t.alignment[j];
+          if (Number.isInteger(column)) {
+            const strand = strandOf(t, name);
+            strands[column] =
+              strands[column] === undefined || strands[column] === strand
+                ? strand
+                : null;
+          }
+        }),
+      );
+    return strands.map((s) => s ?? null);
+  });
+  const sequence = searchTracks.map((t) =>
+    t.genes.map((name) => strandOf(t, name)),
+  );
+  return { reference, sequence };
+}
+
+export const getMicroTrackStrands = createSelectorFactory(memoizeValue)(
+  selectGeneState,
+  getActiveSearchMicroTracks,
+  getClusteredAndAlignedSelectedMicroTracks,
+  microTrackStrands,
+);
+
 // pairwise aligns each search result track to its cluster's consensus track
 export const getClusteredAndAlignedSearchMicroTracks = createSelectorFactory(
   memoizeArray,
@@ -274,10 +340,12 @@ export const getClusteredAndAlignedSearchMicroTracks = createSelectorFactory(
   getActiveSearchMicroTracks,
   getClusteredAndAlignedSelectedMicroTracks,
   fromParams.getAlignmentParams,
+  getMicroTrackStrands,
   (
     searchTracks: (Track & ClusterMixin)[],
     { consensuses, tracks },
     params: AlignmentParams,
+    strands: MicroTrackStrands | null,
   ): (Track & ClusterMixin & AlignmentMixin)[] => {
     // get selected alignment algorithm
     const algorithm = ALIGNMENT_ALGORITHM_MAP[params.algorithm].algorithm;
@@ -287,11 +355,12 @@ export const getClusteredAndAlignedSearchMicroTracks = createSelectorFactory(
     };
     // returns one or more alignments (depending on the alignment algorithm) for
     // the given sequence relative to the given reference
-    const aligner = (reference, sequence) => {
+    const aligner = (reference, sequence, strands) => {
       const options = {
         omit: new Set(['']),
         scores: Object.assign({}, params),
         carryover: false,
+        ...(strands && { strands }),
       };
       const alignments = algorithm(reference, sequence, options);
       // TODO: combine repeat tracks
@@ -301,7 +370,14 @@ export const getClusteredAndAlignedSearchMicroTracks = createSelectorFactory(
     // alignment mixin for each track's alignments, and return a flattened array
     const reducer = (accumulator, track, i) => {
       const consensus = consensuses[track.cluster];
-      const alignments = aligner(consensus, track.families);
+      const alignments = aligner(
+        consensus,
+        track.families,
+        strands && {
+          reference: strands.reference[track.cluster],
+          sequence: strands.sequence[i],
+        },
+      );
       const trackAlignments = alignments
         .map((a) => mixin(track, a))
         .filter((t) => t.score >= params.score);

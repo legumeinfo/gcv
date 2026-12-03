@@ -1,7 +1,11 @@
 // library
 import { matrix, setOption, sum } from '../common';
 import { Alignment, InternalAlignment, Scores, Traceback } from './models';
-import { computeScore, mergeAlignments } from './utils';
+import {
+  computeOrientationPenalties,
+  computeScore,
+  mergeAlignments,
+} from './utils';
 
 /**
  * Aligns the given sequence to the given reference using the Smith-Waterman
@@ -137,6 +141,7 @@ export function smithWaterman<T>(
   setOption(options, 'omit', new Set());
   setOption(options, 'reverse', true);
   setOption(options, 'inversions', 2);
+  setOption(options, 'strands', null);
 
   // perform forward and reverse alignments
   const forward = sequence;
@@ -158,6 +163,27 @@ export function smithWaterman<T>(
   if (reverseAlignment !== null) {
     reverseAlignment.coordinates.reverse();
     reverseAlignment.scores.reverse();
+  }
+
+  if (options.strands) {
+    forwardAlignment.orientationPenalties = computeOrientationPenalties(
+      reference,
+      forward,
+      forwardAlignment,
+      options.strands,
+      1,
+      options.scores,
+      options.omit,
+    );
+    reverseAlignment.orientationPenalties = computeOrientationPenalties(
+      reference,
+      forward,
+      reverseAlignment,
+      options.strands,
+      -1,
+      options.scores,
+      options.omit,
+    );
   }
 
   // merge alignments

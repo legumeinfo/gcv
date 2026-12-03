@@ -13,16 +13,23 @@ function combineAlignments(
   intervals: Interval[],
 ): InternalAlignment {
   const l = alignments[0].coordinates.length;
+  const orientationPenalties = Array(l).fill(0);
   const alignment = {
     coordinates: Array(l).fill(null),
     scores: Array(l).fill(null),
+    orientationPenalties,
   };
   alignments.forEach((a, i) => {
     const [begin, end] = intervals[i];
     const coordinates = a.coordinates.slice(begin, end + 1);
     const scores = a.scores.slice(begin, end + 1);
+    const penalties = (a.orientationPenalties || orientationPenalties).slice(
+      begin,
+      end + 1,
+    );
     alignment.coordinates.splice(begin, end + 1 - begin, ...coordinates);
     alignment.scores.splice(begin, end + 1 - begin, ...scores);
+    alignment.orientationPenalties.splice(begin, end + 1 - begin, ...penalties);
   });
   return alignment;
 }
@@ -65,15 +72,22 @@ export function combineAlignmentIntervals(
           return [a.scores.slice(gapBegin, gapEnd + 1), j];
         },
       );
+      const alignmentGapPenalties = alignments.map((a) =>
+        sum((a.orientationPenalties || []).slice(gapBegin, gapEnd + 1)),
+      );
       // if the flanks are from the same alignment, fill from there if possible
-      if (prevI == i && alignmentGapScores[i][0].every((s) => s != null)) {
+      if (
+        prevI == i &&
+        alignmentGapScores[i][0].every((s) => s != null) &&
+        !alignmentGapPenalties[i]
+      ) {
         spliceAlignment(gapBegin, gapEnd, i);
         // otherwise pick the highest scoring fill
         // TODO: should this consider inversion size?
       } else {
         const alignmentGapWeights = alignmentGapScores
           .filter(([scores, j]) => scores.every((s) => s != null))
-          .map(([scores, j]) => [sum(scores), j]);
+          .map(([scores, j]) => [sum(scores) - alignmentGapPenalties[j], j]);
         const weights = alignmentGapWeights.map(([weight, j]) => weight);
         const indexes = alignmentGapWeights.map(([weight, j]) => j);
         const j = weights.indexOf(Math.max(...weights));
@@ -239,7 +253,10 @@ function cutPointsToWeightedIntervals(
         const weight = sum(alignment.scores.slice(begin, end));
         // save intervals that meet the minsize and threshold constraints
         if (end - begin + 1 >= minsize && weight >= threshold) {
-          intervals.push([begin, end - 1, weight]);
+          const penalties = sum(
+            (alignment.orientationPenalties || []).slice(begin, end),
+          );
+          intervals.push([begin, end - 1, Math.max(0, weight - penalties)]);
         }
       }
     }

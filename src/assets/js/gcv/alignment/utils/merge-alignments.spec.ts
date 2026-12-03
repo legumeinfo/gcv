@@ -350,3 +350,107 @@ describe('mergeAlignments', () => {
     }
   });
 });
+
+describe('combineAlignmentIntervals — orientation penalties', () => {
+  it('ranks competing gap fills by their orientation evidence', () => {
+    const alignments: InternalAlignment[] = [
+      {
+        coordinates: [0, 1, 2, 3],
+        scores: [5, 5, 5, 5],
+        orientationPenalties: [0, 11, 11, 0],
+      },
+      {
+        coordinates: [0, 1, 2, 3],
+        scores: [5, 5, 5, 5],
+        orientationPenalties: [0, 0, 0, 0],
+      },
+    ];
+    const intervals: [number, number, number][] = [
+      [0, 0, 0],
+      [3, 3, 0],
+    ];
+    const result = combineAlignmentIntervals(alignments, intervals);
+    expect(result.orientations).toEqual([1, -1, -1, 1]);
+  });
+});
+
+describe('mergeAlignments — orientation penalties', () => {
+  const sub = (
+    coords: (number | null)[],
+    orientationPenalties?: number[],
+  ): InternalAlignment => ({
+    coordinates: coords,
+    scores: coords.map((c) => (c !== null ? 5 : null)),
+    orientationPenalties,
+  });
+  const seq = ['A', 'B', 'C', 'D', 'E'];
+
+  it('steers the schedule to the forward intervals when the reverse matches contradict the inversion', () => {
+    const fwd1 = sub([0, 1, null, null, null]);
+    const fwd2 = sub([null, null, null, 2, 3]);
+    const rev1 = sub([null, 0, 1, 2, null]);
+    const expected = mergeAlignments(seq, [fwd1, fwd2], [rev1], true, 2, 0);
+    expect(expected[0].orientations).toEqual([1, -1, -1, 1, 1]);
+    const result = mergeAlignments(
+      seq,
+      [fwd1, fwd2],
+      [sub(rev1.coordinates, [0, 11, 11, 11, 0])],
+      true,
+      2,
+      0,
+    );
+    expect(result.length).toBe(1);
+    expect(result[0].coordinates).toEqual([0, 1, 1, 2, 3]);
+    expect(result[0].orientations).toEqual([1, 1, -1, 1, 1]);
+    expect(result[0].scores).toEqual([5, 5, 5, 5, 5]);
+  });
+
+  it('steers the schedule to the reverse interval when a forward match contradicts collinearity', () => {
+    const fwd1 = sub([0, 1, 2, null, null]);
+    const rev1 = sub([null, 1, 2, 3, null]);
+    const expected = mergeAlignments(seq, [fwd1], [rev1], true, 2, 0);
+    expect(expected[0].orientations).toEqual([1, -1, -1, -1, null]);
+    const result = mergeAlignments(
+      seq,
+      [sub(fwd1.coordinates, [11, 0, 0, 0, 0])],
+      [rev1],
+      true,
+      2,
+      0,
+    );
+    expect(result.length).toBe(1);
+    expect(result[0].coordinates).toEqual([null, 1, 2, 3, null]);
+    expect(result[0].orientations).toEqual([null, -1, -1, -1, null]);
+  });
+
+  it('keeps the scores of a scheduled interval free of penalties', () => {
+    const fwd1 = sub([0, 1, 2, null, null]);
+    const rev1 = sub([null, 1, 2, 3, null]);
+    const result = mergeAlignments(
+      seq,
+      [sub(fwd1.coordinates, [11, 0, 0, 0, 0])],
+      [rev1],
+      true,
+      2,
+      0,
+    );
+    expect(result[0].scores).toEqual([null, 5, 5, 5, null]);
+  });
+
+  it('does not change the result when every penalty is zero', () => {
+    const fwd1 = sub([0, 1, null, null, null]);
+    const fwd2 = sub([null, null, null, 2, 3]);
+    const rev1 = sub([null, 0, 1, 2, null]);
+    const expected = mergeAlignments(seq, [fwd1, fwd2], [rev1], true, 2, 0);
+    const zeros = (a: InternalAlignment) => sub(a.coordinates, [0, 0, 0, 0, 0]);
+    const result = mergeAlignments(
+      seq,
+      [zeros(fwd1), zeros(fwd2)],
+      [zeros(rev1)],
+      true,
+      2,
+      0,
+    );
+    expect(result).toEqual(expected);
+  });
+});
