@@ -229,11 +229,11 @@ describe('smithWaterman — strand-aware orientation', () => {
     ]);
   });
 
-  it('aligns it in forward when its genes lie on the same strands as their matches', () => {
+  it('aligns it in forward when its genes lie on the same strands as its matches', () => {
     const ref = genes('RRRS');
     const seq = genes('RSRRR');
     expect(shape(run(ref, seq, strands(ref, seq, 1)))).toEqual([
-      [[null, null, 0, 1, 2], [null, null, 1, 1, 1], 30],
+      [[null, null, 0, 1, 2], [null, null, 1, 1, 1], 40],
     ]);
   });
 
@@ -264,9 +264,26 @@ describe('smithWaterman — strand-aware orientation', () => {
   it('aligns in reverse when every gene lies on the opposite strand', () => {
     const ref = genes('ABCCCD');
     const seq = genes('ACCCBD');
+    const strandBlindScore = run(ref, seq)[0].score;
     expect(shape(run(ref, seq, strands(ref, seq, 1, -1)))).toEqual([
-      [[null, 4, 3, 2, 1, null], [null, -1, -1, -1, -1, null], 40],
+      [
+        [null, 4, 3, 2, 1, null],
+        [null, -1, -1, -1, -1, null],
+        strandBlindScore,
+      ],
     ]);
+  });
+
+  it('scores a track by its best arrangement, whichever way the strands draw it', () => {
+    const ref = genes('RRRS');
+    const seq = genes('RSRRR');
+    const result = run(ref, seq, strands(ref, seq, 1));
+    expect(result[0].score).toBe(run(ref, seq)[0].score);
+    const drawn = result[0].alignment.reduce(
+      (total, c) => total + (c === null ? 0 : Number.isInteger(c) ? 10 : -1),
+      0,
+    );
+    expect(result[0].score).toBeGreaterThan(drawn);
   });
 
   it('still draws a reverse alignment contradicted by the strands when nothing competes', () => {

@@ -266,7 +266,7 @@ export function repeat<T>(
       alignment: a.coordinates,
       orientations: a.orientations,
       segments: a.segments,
-      score: sum(a.scores),
+      score: a.maxScore ?? sum(a.scores),
     };
   });
 

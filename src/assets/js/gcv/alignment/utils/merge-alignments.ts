@@ -253,10 +253,7 @@ function cutPointsToWeightedIntervals(
         const weight = sum(alignment.scores.slice(begin, end));
         // save intervals that meet the minsize and threshold constraints
         if (end - begin + 1 >= minsize && weight >= threshold) {
-          const penalties = sum(
-            (alignment.orientationPenalties || []).slice(begin, end),
-          );
-          intervals.push([begin, end - 1, Math.max(0, weight - penalties)]);
+          intervals.push([begin, end - 1, weight]);
         }
       }
     }
@@ -415,9 +412,23 @@ function reversalsAndInversions<T>(
   // use weighted interval scheduling dynamic program to find a set of cut
   // intervals that generates the highest scoring alignment
   const breakpoint = weightedForwardIntervals.length;
-  const weightedIntervals = weightedForwardIntervals.concat(
-    weightedReverseIntervals,
-  );
+  const competing = (
+    intervals: Array<WeightedInterval>,
+    alignment: InternalAlignment,
+  ): Array<WeightedInterval> =>
+    intervals.map(([begin, end, weight]): WeightedInterval => [
+      begin,
+      end,
+      Math.max(
+        0,
+        weight -
+          sum((alignment.orientationPenalties || []).slice(begin, end + 1)),
+      ),
+    ]);
+  const weightedIntervals = competing(
+    weightedForwardIntervals,
+    flatForward,
+  ).concat(competing(weightedReverseIntervals, flatReverse));
   const optimalIntervals = weightedIntervalScheduling(
     weightedIntervals,
     breakpoint,
@@ -439,7 +450,6 @@ function reversalsAndInversions<T>(
     alignments,
     alignmentIndexedOptimalIntervals,
   );
-
   return alignment;
 }
 
@@ -602,6 +612,25 @@ export function mergeAlignments<T>(
         alignment = inversionsOnly(...args);
       }
       // else handled by "just save the forward alignments"
+      const penalized = (a: InternalAlignment): boolean =>
+        (a.orientationPenalties || []).some((p) => p !== 0);
+      if (
+        overlapForwardAlignments.some(penalized) ||
+        overlapReverseAlignments.some(penalized)
+      ) {
+        const unpenalized = (as: InternalAlignment[]): InternalAlignment[] =>
+          as.map((a) => ({ ...a, orientationPenalties: undefined }));
+        const strandBlind = reversalsAndInversions(
+          sequence,
+          unpenalized(overlapForwardAlignments),
+          overlapForwardIntervals,
+          unpenalized(overlapReverseAlignments),
+          overlapReverseIntervals,
+          inversions,
+          threshold,
+        );
+        alignment.maxScore = sum(strandBlind.scores);
+      }
       alignments.push(alignment);
     }
   });

@@ -199,7 +199,7 @@ export function smithWaterman<T>(
       alignment: a.coordinates,
       orientations: a.orientations,
       segments: a.segments,
-      score: sum(a.scores),
+      score: a.maxScore ?? sum(a.scores),
     };
   });
   return alignments;

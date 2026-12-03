@@ -1,5 +1,6 @@
 import { mergeAlignments, combineAlignmentIntervals } from './merge-alignments';
 import { InternalAlignment } from '../models';
+import { sum } from '../../common/sum';
 
 // combineAlignmentIntervals stitches the optimal forward/reverse cut intervals
 // into one alignment, filling gaps between them. Issue #424: when a gap falls
@@ -435,6 +436,25 @@ describe('mergeAlignments — orientation penalties', () => {
       0,
     );
     expect(result[0].scores).toEqual([null, 5, 5, 5, null]);
+  });
+
+  it('keeps the best strand-blind score when penalties steer the schedule', () => {
+    const fwd1 = sub([0, 1, 2, 3, null]);
+    const rev1 = sub([null, 1, 2, 3, null]);
+    const result = mergeAlignments(
+      seq,
+      [sub(fwd1.coordinates, [11, 0, 0, 0, 0])],
+      [rev1],
+      true,
+      2,
+      0,
+    );
+    expect(result.length).toBe(1);
+    expect(result[0].orientations).toEqual([null, -1, -1, -1, null]);
+    expect(sum(result[0].scores)).toBe(15);
+    expect(result[0].maxScore).toBe(20);
+    const strandBlind = mergeAlignments(seq, [fwd1], [rev1], true, 2, 0);
+    expect(sum(strandBlind[0].scores)).toBe(result[0].maxScore);
   });
 
   it('does not change the result when every penalty is zero', () => {

@@ -14,4 +14,5 @@ export class MergedInternalAlignment {
   orientations: (null | 1 | -1)[];
   segments: (number | null)[];
   scores: (number | null)[];
+  maxScore?: number;
 }
