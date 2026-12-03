@@ -1,3 +1,4 @@
+import { selectParameterRequest } from '@gcv/gene/store/selectors/params';
 import { Params } from '@gcv/gene/models/params';
 import { initialState } from '@gcv/gene/store/reducers/params.reducer';
 import { AlignedTrack } from '@gcv/gene/alignment';
@@ -100,6 +101,19 @@ describe('summarizeGeneView', () => {
     );
     expect(summary).toMatchObject({ status: 'partial', settled: true });
     expect(summary.issues).toEqual(['The lis search for cluster 0 failed']);
+  });
+
+  it('keeps the explicit source request available to parameter comparisons', () => {
+    expect(
+      selectParameterRequest.projector({ ...params, sources: [] }, ['other'])
+        .sources,
+    ).toEqual(['other']);
+    expect(
+      selectParameterRequest.projector(
+        { ...params, sources: ['lis'] },
+        undefined,
+      ).sources,
+    ).toEqual(['lis']);
   });
 
   it('distinguishes an excluded source from a successful empty search', () => {

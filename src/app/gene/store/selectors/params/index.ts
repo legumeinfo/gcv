@@ -70,6 +70,14 @@ export const getParams = createSelectorFactory(memoizeObject)(
   },
 );
 
+// A URL can explicitly request sources incompatible with this query. Compare
+// parameter changes with the request so that an unsearched run can settle.
+export const selectParameterRequest = createSelector(
+  getParams,
+  selectRequestedSources,
+  (params, requested) => ({ ...params, sources: requested ?? params.sources }),
+);
+
 export const getAlignmentParams = createSelectorFactory(memoizeObject)(
   getParams,
   (params: Params): AlignmentParams => {

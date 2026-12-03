@@ -32,6 +32,8 @@ import {
   viewTracks,
 } from './gene-view.context';
 
+import { GeneViewSummary, searchCoverage } from './view-state';
+
 const FIGURE_TIMEOUT_MS = 30_000;
 
 // the open figure tab's component, if any
@@ -104,13 +106,18 @@ async function clusterGene(
 }
 
 // what a drawn figure claims, as make_figure and read_figure report it
-function claims(render: FigureRender, context: ViewContext) {
+function claims(
+  render: FigureRender,
+  context: ViewContext,
+  view: GeneViewSummary,
+) {
   if (render.cluster === null) {
     throw new WebMcpToolError(
       `The figure's gene is in several clusters' query tracks; make_figure with cluster (${render.choices.map((c) => c.cluster).join(', ')}).`,
     );
   }
   return {
+    coverage: searchCoverage(view, render.cluster),
     manifest: render.manifest,
     notes: render.notes,
     caption: render.caption,
@@ -316,7 +323,7 @@ const makeFigure = defineGcvWebMcpTool({
     const params = inject(ParamsService);
     const panels = inject(PanelService);
     const geneService = inject(GeneService);
-    await settledView(context, signal);
+    const view = await settledView(context, signal);
     const { fig: current } = await firstValueFrom(params.getFigureParams());
     const queryGenes = await firstValueFrom(geneService.getQueryGenes());
     if (args.merge !== undefined && args.mergePairs !== undefined) {
@@ -376,7 +383,7 @@ const makeFigure = defineGcvWebMcpTool({
         `${spec.cl} is in several clusters' query tracks; give cluster (${render.choices.map((c) => c.cluster).join(', ')}).`,
       );
     }
-    return claims(render, context);
+    return claims(render, context, view);
   },
 });
 
@@ -408,9 +415,9 @@ const readFigure = defineGcvWebMcpTool({
     const context = viewContext();
     const params = inject(ParamsService);
     const panels = inject(PanelService);
-    await settledView(context, signal);
+    const view = await settledView(context, signal);
     const { figure, render } = await openRender(panels, params, signal);
-    if (format === 'manifest') return claims(render, context);
+    if (format === 'manifest') return claims(render, context, view);
     const svg = figure.svgText();
     if (svg === undefined) {
       throw new WebMcpToolError(

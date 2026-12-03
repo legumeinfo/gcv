@@ -85,6 +85,22 @@ describe('clusterAlignmentTsv', () => {
     expect(rows[3].slice(-3)).toEqual(['r3 (-)', 'r2 (-)', 'r1 (-)']);
   });
 
+  it('retains the alignment and identifies incomplete searches in an exported table', () => {
+    const [cluster] = clusterAlignments(
+      [consensus],
+      [query, result],
+      new Set([query]),
+      new Map(),
+    );
+    const coverage = { status: 'partial', searches: { lis: 'failed' } };
+    const rows = clusterAlignmentTsv(cluster, coverage)
+      .split('\n')
+      .map((r) => r.split('\t'));
+    expect(rows[0].at(-1)).toBe('searchCoverage');
+    expect(JSON.parse(rows[1].at(-1))).toEqual(coverage);
+    expect(rows.every((row) => row.length === rows[0].length)).toBe(true);
+  });
+
   it('keeps self-aligned genes when the consensus is empty', () => {
     const [cluster] = clusterAlignments(
       [[]],

@@ -107,8 +107,15 @@ function validParameters(
   return params;
 }
 
-const sameValue = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
+function sameValue(key: string, a: unknown, b: unknown): boolean {
+  if (key === 'sources' && Array.isArray(a) && Array.isArray(b)) {
+    return (
+      JSON.stringify([...new Set(a)].sort()) ===
+      JSON.stringify([...new Set(b)].sort())
+    );
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 function parameterChanges(
   current: Params,
@@ -116,7 +123,7 @@ function parameterChanges(
 ): ParameterChanges {
   return Object.fromEntries(
     Object.entries(params)
-      .filter(([key, value]) => !sameValue(current[key], value))
+      .filter(([key, value]) => !sameValue(key, current[key], value))
       .map(([key, value]) => [key, { from: current[key], to: value }]),
   );
 }
@@ -131,9 +138,11 @@ async function applyParameters(
 ) {
   paramsService.updateParams(params as Params);
   const applied = await waitFor(
-    store.select(fromParams.getParams),
+    store.select(fromParams.selectParameterRequest),
     (p) =>
-      Object.entries(params).every(([key, value]) => sameValue(p[key], value)),
+      Object.entries(params).every(([key, value]) =>
+        sameValue(key, p[key], value),
+      ),
     { signal, timeoutMs: SETTLE_TIMEOUT_MS },
   );
   if (applied.timedOut) {
@@ -174,7 +183,7 @@ const setViewParameters = () =>
         'No parameters changed.',
       );
       const current: Params = await firstValueFrom(
-        store.select(fromParams.getParams),
+        store.select(fromParams.selectParameterRequest),
       );
       const changed = parameterChanges(current, params);
       if (Object.keys(changed).length === 0) {
@@ -270,7 +279,7 @@ const compareParameterSets = () =>
       );
       const original = await settledView(context, signal);
       const current: Params = await firstValueFrom(
-        store.select(fromParams.getParams),
+        store.select(fromParams.selectParameterRequest),
       );
       // every run starts from the current values of the parameters any set
       // changes, which the end restores
@@ -373,14 +382,15 @@ const getMicrosyntenyAlignment = defineGcvWebMcpTool({
     const clusters = await alignments(context, signal, cluster);
     const limited = clusters.map((c) => limitTracks(c, maxTracks));
     if (format === 'tsv') {
-      const coverage = searchCoverage(view, cluster);
-      if (coverage.status !== 'ready')
-        throw new WebMcpToolError(
-          'Search incomplete. Use summary or genes format for the available alignment and its coverage: ' +
-            JSON.stringify(coverage),
-        );
       return limited
-        .map(({ cluster }) => clusterAlignmentTsv(cluster))
+        .map(({ cluster }) =>
+          clusterAlignmentTsv(
+            cluster,
+            view.status === 'ready'
+              ? undefined
+              : searchCoverage(view, cluster.cluster),
+          ),
+        )
         .join('\n\n');
     }
     return {

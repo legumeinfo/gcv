@@ -269,7 +269,7 @@ const getDotPlotPairs = defineGcvWebMcpTool({
     { signal },
   ) => {
     const context = viewContext();
-    await settledView(context, signal);
+    const view = await settledView(context, signal);
     const { tracks } = await viewTracks(context);
     const track = resolveTrack(tracks, { chromosome, cluster, gene, source });
     const selector =
@@ -286,6 +286,7 @@ const getDotPlotPairs = defineGcvWebMcpTool({
     const genes = await viewGenes(context, requests, signal);
     return {
       url: context.url(),
+      coverage: searchCoverage(view, track.cluster),
       track: trackLabel(track),
       type,
       plots: plots.map((p) => dotPlotReport(p, genes, maxPairs)),

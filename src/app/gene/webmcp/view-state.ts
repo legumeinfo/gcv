@@ -199,9 +199,9 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
             : outcomes.includes('failed')
               ? 'partial'
               : 'complete';
-    const ineligibleSources = (inputs.requestedSources ?? []).filter(
-      (s) => !eligibleSources.includes(s),
-    );
+    const ineligibleSources = (
+      inputs.requestedSources ?? (params as SourceParams).sources
+    ).filter((s) => !eligibleSources.includes(s));
     if (!Object.keys(searches).length)
       issues.push(
         `Cluster ${cluster} was not searched. Eligible sources: ${eligibleSources.join(', ')}.`,

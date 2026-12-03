@@ -55,7 +55,8 @@ export function parameterSchemas(): Record<string, ParameterSchema> {
     sources: {
       type: 'array',
       items: { type: 'string', enum: microSearchSourceIDs() },
-      description: 'Data sources to load query genes from and search.',
+      description:
+        'Requested comparison sources. Each cluster searches the sources that share its query’s family base.',
     },
     // clustering of query tracks
     linkage: {

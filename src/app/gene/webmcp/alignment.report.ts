@@ -9,7 +9,10 @@ const tsvCell = (value: string | number | null): string =>
 // gene aligned there, then any genes inserted after it prefixed "+", each
 // suffixed " (-)" when aligned inverted. The second row holds the consensus
 // families.
-export function clusterAlignmentTsv(cluster: ClusterAlignment): string {
+export function clusterAlignmentTsv(
+  cluster: ClusterAlignment,
+  coverage?: object,
+): string {
   const meta = [
     'cluster',
     'role',
@@ -54,6 +57,11 @@ export function clusterAlignmentTsv(cluster: ClusterAlignment): string {
       ...cells.map((c) => c.join(';')),
     ]);
   });
+  if (coverage) {
+    rows[0].push('searchCoverage');
+    rows[1].push(JSON.stringify(coverage));
+    rows.slice(2).forEach((row) => row.push(''));
+  }
   return rows.map((r) => r.map(tsvCell).join('\t')).join('\n');
 }
 
