@@ -178,6 +178,18 @@ test('an alignment requested during gene loading agrees with the final strand-aw
   try {
     await page.goto(`./gene;${glycine}=${query}?sources=${glycine}`);
     await Promise.all([searchResponse, firstBatch]);
+    await expect
+      .poll(async () => {
+        const view = await callTool<GeneViewSummary>(page, 'get_view_status', {
+          wait: false,
+        });
+        return {
+          search: view.clusters[0]?.searchStatus,
+          status: view.status,
+          settled: view.settled,
+        };
+      })
+      .toEqual({ search: 'complete', status: 'loading', settled: false });
     // Give the first tool call a slow but successful gene request. A tool that
     // waits for strand-aware realignment must be able to finish that same call.
     const pending = read();
@@ -215,10 +227,6 @@ test('an alignment requested during gene loading agrees with the final strand-aw
   }
   const first = alignments(early),
     final = alignments(settled);
-  test.fail(
-    true,
-    'WebMCP currently snapshots alignments before strand metadata finishes loading.',
-  );
   expect(first).toEqual(final);
 });
 
@@ -239,10 +247,6 @@ test('a ready mixed-base TSV preserves the source excluded from its cluster', as
   const [header, consensus] = tsv.split('\n').map((line) => line.split('\t'));
   expect(consensus[1]).toBe('consensus');
   const column = header.indexOf('searchCoverage');
-  test.fail(
-    true,
-    'Ready views currently omit cluster search coverage from TSV exports.',
-  );
   expect(column).toBeGreaterThanOrEqual(0);
   expect(JSON.parse(consensus[column]).clusters).toMatchObject([
     { cluster: cluster.cluster, ineligibleSources: [fam3] },

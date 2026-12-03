@@ -42,6 +42,7 @@ export type GeneViewInputs = {
   chromosomeIDs: TrackID[];
   chromosomeLoadStates: LoadStates<TrackID>;
   query: { consensuses: string[][]; tracks: AlignedTrack[] };
+  alignmentReady: boolean;
   tracks: AlignedTrack[];
   microTrackLoadStates: LoadStates<{ cluster: number; source: string }>;
   params: Params;
@@ -100,6 +101,7 @@ export const selectGeneViewInputs = createSelector(
   fromParams.getParams,
   fromParams.selectRequestedSources,
   selectUnavailableQueryGenes,
+  fromMicroTracks.getMicroTrackStrands,
   (
     selectedGeneIDs,
     geneLoadStates,
@@ -111,9 +113,11 @@ export const selectGeneViewInputs = createSelector(
     params,
     requestedSources,
     unavailableQueryGenes,
+    strands,
   ): GeneViewInputs => ({
     requestedSources,
     unavailableQueryGenes,
+    alignmentReady: strands !== null,
     selectedGeneIDs,
     geneLoadStates,
     chromosomeIDs,
@@ -252,7 +256,8 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
   // with no clusters once the query has loaded, there is nothing to search
   const settled =
     queryGenes.length === 0 ||
-    (queryLoaded && (clusters.length === 0 || searchesDone));
+    (queryLoaded &&
+      (clusters.length === 0 || (searchesDone && inputs.alignmentReady)));
   let status: ViewStatus;
   if (queryGenes.length === 0) {
     status = 'empty';

@@ -43,11 +43,10 @@ partial search coverage. It checks the reported scores, loci, alignments and
 source identities without pinning the number of hits in a particular dump.
 The suite is skipped unless `GCV_FEDERATION_URL` is set.
 
-Two cases document outstanding WebMCP regressions. One compares an alignment
-requested while gene records are delayed with the final alignment. The other
-checks the cluster's excluded sources in a TSV downloaded from a ready view.
-Both mark only the final comparison as an expected failure. An unexpected pass
-flags the case for promotion to a passing regression test.
+The WebMCP tests delay gene records to check that a completed search stays
+loading until its strand inputs settle and that the first alignment report
+agrees with the final one. They also check that a ready mixed-base view exports
+the cluster's excluded sources in its TSV.
 
 ## Conventions
 

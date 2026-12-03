@@ -1,11 +1,12 @@
 // What the gene view's tools share: the dependencies they capture before
 // their first await, and reads of the settled view.
 import { DOCUMENT, inject } from '@angular/core';
-import { Store } from '@ngrx/store';
+import { createSelector, Store } from '@ngrx/store';
 import { firstValueFrom } from 'rxjs';
 // store
 import * as fromRoot from '@gcv/store/reducers';
 import * as geneActions from '@gcv/gene/store/actions/gene.actions';
+import { selectGeneState } from '@gcv/gene/store/selectors/gene';
 import * as fromMicroTracks from '@gcv/gene/store/selectors/micro-tracks';
 // app
 import { WebMcpToolError } from '@gcv/core/webmcp/webmcp';
@@ -60,23 +61,26 @@ export async function settledView(
   return summary;
 }
 
-// the query tracks and every aligned track of the view, in the viewer's order
-export async function viewTracks({ store }: ViewContext): Promise<{
-  consensuses: string[][];
-  queryTracks: AlignedTrack[];
-  tracks: AlignedTrack[];
-}> {
-  const query = await firstValueFrom(
-    store.select(fromMicroTracks.getClusteredAndAlignedSelectedMicroTracks),
-  );
-  const tracks = await firstValueFrom(
-    store.select(fromMicroTracks.getAllClusteredAndAlignedMicroTracks),
-  );
-  return {
+const selectViewTracks = createSelector(
+  fromMicroTracks.getClusteredAndAlignedSelectedMicroTracks,
+  fromMicroTracks.getAllClusteredAndAlignedMicroTracks,
+  (
+    query,
+    tracks,
+  ): {
+    consensuses: string[][];
+    queryTracks: AlignedTrack[];
+    tracks: AlignedTrack[];
+  } => ({
     consensuses: query.consensuses,
     queryTracks: query.tracks,
     tracks,
-  };
+  }),
+);
+
+// the query tracks and every aligned track of the view, in the viewer's order
+export function viewTracks({ store }: ViewContext) {
+  return firstValueFrom(store.select(selectViewTracks));
 }
 
 // fails unless the view has the cluster
@@ -104,22 +108,27 @@ export function viewGenes(
   );
 }
 
-function geneRequests(tracks: AlignedTrack[]) {
-  return geneActions.tracksToGetGeneActions(tracks).map((a) => a.payload);
-}
-
 // the aligned tracks of the view, in the viewer's order, with gene positions
 export async function alignments(
   context: ViewContext,
   signal: AbortSignal,
   cluster?: number,
 ): Promise<ClusterAlignment[]> {
-  const { consensuses, queryTracks, tracks: all } = await viewTracks(context);
+  // The gene effect loads strand inputs for every active cluster. Read the
+  // alignments and their gene records from the same settled store revision.
+  const state = await firstValueFrom(context.store);
+  signal.throwIfAborted();
+  if (fromMicroTracks.getMicroTrackStrands(state) === null) {
+    throw new WebMcpToolError(
+      'Gene strand records are still loading. Wait for get_view_status to settle, then request the alignment again.',
+    );
+  }
+  const { consensuses, queryTracks, tracks: all } = selectViewTracks(state);
   let tracks = all;
   if (cluster !== undefined) {
     checkCluster(tracks, cluster);
     tracks = tracks.filter((t) => t.cluster === cluster);
   }
-  const genes = await viewGenes(context, geneRequests(tracks), signal);
+  const genes = new Map(Object.entries(selectGeneState(state).entities));
   return clusterAlignments(consensuses, tracks, new Set(queryTracks), genes);
 }

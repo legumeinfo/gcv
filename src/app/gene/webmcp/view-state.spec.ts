@@ -34,6 +34,7 @@ function inputs(overrides: Partial<GeneViewInputs> = {}): GeneViewInputs {
     chromosomeIDs: [{ name: 'Gm01', source: 'lis' }],
     chromosomeLoadStates: [[], [{ name: 'Gm01', source: 'lis' }], []],
     query: { consensuses: [['a', 'b', 'c']], tracks: [queryTrack] },
+    alignmentReady: true,
     tracks: [queryTrack, resultTrack, resultTrack],
     microTrackLoadStates: [[], [{ cluster: 0, source: 'lis' }], []],
     params,
@@ -42,6 +43,12 @@ function inputs(overrides: Partial<GeneViewInputs> = {}): GeneViewInputs {
 }
 
 describe('summarizeGeneView', () => {
+  it('keeps a completed search loading until its strand-aware alignment is ready', () => {
+    const view = summarizeGeneView(inputs({ alignmentReady: false }));
+    expect(view).toMatchObject({ status: 'loading', settled: false });
+    expect(view.clusters[0].searchStatus).toBe('complete');
+  });
+
   it('is empty and settled without query genes', () => {
     const summary = summarizeGeneView(
       inputs({ selectedGeneIDs: [], query: { consensuses: [], tracks: [] } }),

@@ -386,14 +386,16 @@ const getMicrosyntenyAlignment = defineGcvWebMcpTool({
     const limited = clusters.map((c) => limitTracks(c, maxTracks));
     if (format === 'tsv') {
       return limited
-        .map(({ cluster }) =>
-          clusterAlignmentTsv(
+        .map(({ cluster }) => {
+          const coverage = searchCoverage(view, cluster.cluster);
+          const excluded = coverage.clusters.some(
+            (c) => c.ineligibleSources.length > 0,
+          );
+          return clusterAlignmentTsv(
             cluster,
-            view.status === 'ready'
-              ? undefined
-              : searchCoverage(view, cluster.cluster),
-          ),
-        )
+            view.status !== 'ready' || excluded ? coverage : undefined,
+          );
+        })
         .join('\n\n');
     }
     return {
