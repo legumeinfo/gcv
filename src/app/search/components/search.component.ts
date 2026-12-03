@@ -2,7 +2,6 @@ import {
   comparisonSources,
   familyBaseLabel,
   queryFamilyBases,
-  sourceOverride,
   sourceParamParsers,
 } from '@gcv/core/models/params/source.model';
 // Angular
@@ -125,7 +124,7 @@ export class SearchComponent implements OnInit {
     );
     const defaults = comparisonSources(Object.keys(geneMatrix));
     const selected = defaults.filter((id) => this.model.sources.includes(id));
-    const queryParams = { sources: sourceOverride(selected, defaults) };
+    const queryParams = { sources: selected.length ? selected : '' };
     // TODO: should this use and be validated by the query params form or have
     // its own form?
     if (!isNaN(this.model.neighbors)) {

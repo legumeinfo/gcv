@@ -1,11 +1,4 @@
 // Angular
-import {
-  comparisonSources,
-  sourceOverride,
-} from '@gcv/core/models/params/source.model';
-import { AppConfig } from '@gcv/core/models';
-import { Router, PRIMARY_OUTLET } from '@angular/router';
-import { initialState } from '@gcv/gene/store/reducers/params.reducer';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -34,7 +27,6 @@ import { HttpService } from '@gcv/core/services/http.service';
 
 @Injectable()
 export class ParamsService extends HttpService {
-  private router = inject(Router);
   private _http: HttpClient;
   private _store = inject<Store<fromRoot.State>>(Store);
 
@@ -96,8 +88,6 @@ export class ParamsService extends HttpService {
     this.updateParams({ fig: spec });
   }
 
-  // Lists go in the URL comma-separated; an empty list or null removes its
-  // parameter.
   updateParams(params: Params | { fig?: FigureSpec | null }): void {
     const path = [];
     const query = Object.fromEntries(
@@ -105,20 +95,7 @@ export class ParamsService extends HttpService {
         if (key === 'fig' && value !== null && value !== undefined) {
           return [key, serializeFigureSpec(value as FigureSpec)];
         }
-        if (key === 'sources' && Array.isArray(value)) {
-          const matrix =
-            this.router.parseUrl(this.router.url).root.children[PRIMARY_OUTLET]
-              ?.segments[0]?.parameters ?? {};
-          const defaults = comparisonSources(
-            AppConfig.getServerIDs().filter((id) => id in matrix),
-          );
-          return [key, sourceOverride(value, defaults) ?? null];
-        }
-        if (value === initialState[key]) return [key, null];
-        if (!Array.isArray(value)) {
-          return [key, value];
-        }
-        return [key, value.length === 0 ? null : value.join(',')];
+        return [key, Array.isArray(value) && !value.length ? '' : value];
       }),
     );
     this._store.dispatch(routerActions.go({ path, query }));

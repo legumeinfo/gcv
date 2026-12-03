@@ -12,6 +12,7 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { EffectsModule } from '@ngrx/effects';
 import {
   RouterStateSerializer,
+  NavigationActionTiming,
   StoreRouterConnectingModule,
 } from '@ngrx/router-store';
 import { StoreModule } from '@ngrx/store';
@@ -59,7 +60,9 @@ import { provideAppWebMcpTools } from '@gcv/webmcp/app.tools';
         routerReducer: fromRouter.initialState,
       },
     }),
-    StoreRouterConnectingModule.forRoot(),
+    StoreRouterConnectingModule.forRoot({
+      navigationActionTiming: NavigationActionTiming.PostActivation,
+    }),
     EffectsModule.forRoot([RouterEffects]),
     CoreModule,
   ],

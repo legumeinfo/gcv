@@ -9,10 +9,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 // NgRx
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
-import {
-  sourceOverride,
-  sourceParamParsers,
-} from '@gcv/core/models/params/source.model';
+import { sourceParamParsers } from '@gcv/core/models/params/source.model';
 // app
 import { AppConfig, Server } from '@gcv/core/models';
 
@@ -62,10 +59,7 @@ export class AbstractSearchWidgetComponent implements OnInit {
   submit(): void {
     const q = this.model.query.trim();
     if (q && this.model.sources.length) {
-      const sources = sourceOverride(
-        this.model.sources,
-        this.sources.map((s) => s.id),
-      );
+      const sources = this.model.sources;
       this.router.navigate(['/search'], { queryParams: { q, sources } });
     }
   }

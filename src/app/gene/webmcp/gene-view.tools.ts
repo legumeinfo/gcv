@@ -2,7 +2,10 @@
 // in the open gene view's injection context (see webmcp/gene-view.host.ts).
 import { inject } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
-import { comparisonSources } from '@gcv/core/models/params/source.model';
+import {
+  comparisonSources,
+  sourceCoverage,
+} from '@gcv/core/models/params/source.model';
 import { pairwiseBlocksID } from '@gcv/gene/store/reducers/pairwise-blocks.reducer';
 import { selectPairwiseBlockLoadStates } from '@gcv/gene/services/process.selectors';
 import { BlockSearches } from './macro-depth.report';
@@ -540,7 +543,7 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
         sources,
         blockParams,
       );
-      const eligible = comparisonSources([c.source]);
+      const scope = sourceCoverage([c.source], requested ?? sources);
       const selected = comparisonSources([c.source], sources);
       const searches$ = store.select(selectPairwiseBlockLoadStates).pipe(
         map(([, loaded, failed]): BlockSearches => {
@@ -571,6 +574,7 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
         : loaded.value;
       for (const s of selected)
         if (searches[s] === 'pending') searches[s] = 'timedOut';
+      for (const id of scope.unavailableSources) searches[id] = 'unavailable';
       const outcomes = Object.values(searches);
       let blocks = await firstValueFrom(blocks$);
       if (targetFilter !== undefined && targetFilter !== '') {
@@ -591,10 +595,7 @@ const getMacrosyntenyBlocks = defineGcvWebMcpTool({
         ...macroSyntenyReport(c, blocks, genes, maxTargets, searches),
         coverage: {
           requestedSources: requested ?? sources,
-          eligibleSources: eligible,
-          ineligibleSources: (requested ?? sources).filter(
-            (s) => !eligible.includes(s),
-          ),
+          ...scope,
           searches,
         },
         loadStatus: !selected.length

@@ -84,7 +84,7 @@ describe('SearchWidgetComponent (DOM)', () => {
     ).click();
 
     expect(navigate).toHaveBeenCalledWith(['/search'], {
-      queryParams: { q: 'Glyma.09G134900', sources: undefined },
+      queryParams: { q: 'Glyma.09G134900', sources: ['lis'] },
     });
   }));
 

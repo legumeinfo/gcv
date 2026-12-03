@@ -70,12 +70,16 @@ export function comparisonSources(
   return candidates.filter((id) => bases.has(familyBase(id)));
 }
 
-export function sourceOverride(
-  selected: string[],
-  defaults: string[],
-): string | undefined {
-  return defaults.length === selected.length &&
-    defaults.every((s) => selected.includes(s))
-    ? undefined
-    : selected.join(',');
+// A configured source may be incompatible with one cluster. A missing
+// requested source has unknown compatibility and leaves the search incomplete.
+export function sourceCoverage(references: string[], requested: string[]) {
+  const configured = AppConfig.getServerIDs();
+  const eligibleSources = comparisonSources(references, configured);
+  return {
+    eligibleSources,
+    unavailableSources: requested.filter((id) => !configured.includes(id)),
+    ineligibleSources: requested.filter(
+      (id) => configured.includes(id) && !eligibleSources.includes(id),
+    ),
+  };
 }

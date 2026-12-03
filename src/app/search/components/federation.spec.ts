@@ -12,6 +12,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { EffectsModule } from '@ngrx/effects';
 import {
   RouterStateSerializer,
+  NavigationActionTiming,
   StoreRouterConnectingModule,
 } from '@ngrx/router-store';
 import { StoreModule } from '@ngrx/store';
@@ -47,7 +48,9 @@ describe('federated navigation', () => {
           initialState: { routerReducer: initialState },
         }),
         EffectsModule.forRoot([]),
-        StoreRouterConnectingModule.forRoot(),
+        StoreRouterConnectingModule.forRoot({
+          navigationActionTiming: NavigationActionTiming.PostActivation,
+        }),
       ],
       providers: [
         provideNoopAnimations(),
@@ -82,7 +85,7 @@ describe('federated navigation', () => {
     config.servers = saved;
   });
 
-  it('opens both overlapping records from header search without carrying search or analysis defaults', async () => {
+  it('opens both overlapping records from header search with explicit analysis parameters', async () => {
     const harness = await RouterTestingHarness.create('/instructions');
     const header = harness.routeNativeElement.querySelector('form');
     header.querySelector<HTMLButtonElement>('button:last-child').click();
@@ -98,7 +101,10 @@ describe('federated navigation', () => {
     const search = navigation();
     header.querySelector<HTMLButtonElement>('button[type=submit]').click();
     await search;
-    expect(router.url).toBe('/search?q=shared');
+    expect(router.parseUrl(router.url).queryParams).toEqual({
+      q: 'shared',
+      sources: ['lis', 'glycine', 'lis_fam3'],
+    });
     const http = TestBed.inject(HttpTestingController);
     for (const s of config.servers) {
       const req = http.expectOne(s.search.url);
@@ -130,7 +136,11 @@ describe('federated navigation', () => {
       .querySelector<HTMLButtonElement>('button[type=submit]')
       .click();
     await viewer;
-    expect(router.url.split('?')).toHaveLength(1);
+    expect(router.parseUrl(router.url).queryParams).toMatchObject({
+      neighbors: '10',
+      sources: ['lis', 'glycine'],
+    });
+    expect(router.parseUrl(router.url).queryParams.q).toBeUndefined();
     expect(
       router.parseUrl(router.url).root.children.primary.segments[0].parameters,
     ).toEqual({ lis: 'shared', glycine: 'shared' });
@@ -179,7 +189,7 @@ describe('federated navigation', () => {
     );
     page.querySelector<HTMLButtonElement>('button[type=submit]').click();
     await navigation;
-    expect(router.url).toBe('/gene;lis=shared;lis_fam3=shared');
+    expect(router.url.split('?')[0]).toBe('/gene;lis=shared;lis_fam3=shared');
     http.verify();
   });
 
@@ -294,19 +304,26 @@ describe('federated navigation', () => {
     }
   });
 
-  it('drops defaults and invalid values while preserving analysis overrides, figure state and pinned sources', async () => {
+  it('populates defaults and replaces invalid values while preserving analysis overrides, figure state and pinned sources', async () => {
     const harness = await RouterTestingHarness.create(
       '/gene;lis=shared?q=shared&neighbors=10&algorithm=repeat&bregexp=&gap=-1&match=99xx&sources=lis&sources=retired',
     );
     const router = TestBed.inject(Router);
-    expect(router.parseUrl(router.url).queryParams).toEqual({
-      sources: 'lis,retired',
+    expect(router.parseUrl(router.url).queryParams).toMatchObject({
+      sources: ['lis', 'retired'],
+      neighbors: '10',
+      algorithm: 'repeat',
+      bregexp: '',
+      gap: '-1',
+      match: '10',
     });
     await harness.navigateByUrl(
       '/gene;lis=shared?neighbors=23&fig=cl:lis@shared&score=30',
     );
-    expect(router.parseUrl(router.url).queryParams).toEqual({
+    expect(router.parseUrl(router.url).queryParams).toMatchObject({
       neighbors: '23',
+      sources: ['lis', 'glycine'],
+      score: '30',
       fig: 'cl:lis@shared',
     });
   });

@@ -1,4 +1,7 @@
-import { comparisonSources } from '@gcv/core/models/params/source.model';
+import {
+  comparisonSources,
+  sourceCoverage,
+} from '@gcv/core/models/params/source.model';
 // What an agent needs to know about the gene view: which query genes loaded,
 // how they clustered, which searches finished, and whether the view has
 // settled, i.e. every request the current URL implies has succeeded or failed.
@@ -71,6 +74,7 @@ export type GeneViewSummary = {
     }[];
     searchStatus: 'unsearched' | 'loading' | 'complete' | 'partial' | 'failed';
     searches: Record<string, LoadStatus>;
+    unavailableSources: string[];
     eligibleSources: string[];
     ineligibleSources: string[];
     resultTracks: number;
@@ -187,7 +191,15 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
         issues.push(`The ${source} search for cluster ${cluster} failed`);
       }
     });
-    const eligibleSources = comparisonSources(queryTracks.map((t) => t.source));
+    const { eligibleSources, unavailableSources, ineligibleSources } =
+      sourceCoverage(
+        queryTracks.map((t) => t.source),
+        inputs.requestedSources ?? (params as SourceParams).sources,
+      );
+    if (unavailableSources.length)
+      issues.push(
+        `Cluster ${cluster} could not search unavailable sources: ${unavailableSources.join(', ')}.`,
+      );
     const outcomes = Object.values(searches);
     const searchStatus: GeneViewSummary['clusters'][number]['searchStatus'] =
       !outcomes.length
@@ -196,12 +208,9 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
           ? 'loading'
           : outcomes.every((s) => s === 'failed')
             ? 'failed'
-            : outcomes.includes('failed')
+            : unavailableSources.length || outcomes.includes('failed')
               ? 'partial'
               : 'complete';
-    const ineligibleSources = (
-      inputs.requestedSources ?? (params as SourceParams).sources
-    ).filter((s) => !eligibleSources.includes(s));
     if (!Object.keys(searches).length)
       issues.push(
         `Cluster ${cluster} was not searched. Eligible sources: ${eligibleSources.join(', ')}.`,
@@ -218,6 +227,7 @@ export function summarizeGeneView(inputs: GeneViewInputs): GeneViewSummary {
       searchStatus,
       searches,
       eligibleSources,
+      unavailableSources,
       ineligibleSources,
       resultTracks: new Set(results.map((t) => microTrackID(t))).size,
       resultAlignments: results.length,
@@ -275,6 +285,7 @@ export function searchCoverage(
             : c.searchStatus,
         eligibleSources: c.eligibleSources,
         ineligibleSources: c.ineligibleSources,
+        unavailableSources: c.unavailableSources,
         searches: Object.fromEntries(
           Object.entries(c.searches).map(([s, outcome]) => [
             s,

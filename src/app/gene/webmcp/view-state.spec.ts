@@ -130,7 +130,8 @@ describe('summarizeGeneView', () => {
       clusters: [
         {
           searchStatus: 'unsearched',
-          ineligibleSources: ['other'],
+          ineligibleSources: [],
+          unavailableSources: ['other'],
           searches: {},
         },
       ],
@@ -139,6 +140,18 @@ describe('summarizeGeneView', () => {
     expect(empty.clusters[0]).toMatchObject({
       searchStatus: 'complete',
       resultTracks: 0,
+    });
+  });
+
+  it('is partial when an available search completed and a requested server has retired', () => {
+    const summary = summarizeGeneView(
+      inputs({ requestedSources: ['lis', 'retired'] }),
+    );
+    expect(summary.status).toBe('partial');
+    expect(summary.clusters[0]).toMatchObject({
+      unavailableSources: expect.arrayContaining(['retired']),
+      searchStatus: 'partial',
+      ineligibleSources: [],
     });
   });
 

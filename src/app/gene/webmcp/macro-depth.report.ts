@@ -3,7 +3,7 @@ import { lisAssembly } from '@gcv/gene/models/assembly';
 
 export type BlockSearches = Record<
   string,
-  'loaded' | 'failed' | 'pending' | 'timedOut'
+  'loaded' | 'failed' | 'pending' | 'timedOut' | 'unavailable'
 >;
 
 function groupBy<T>(items: T[], key: (item: T) => string) {
