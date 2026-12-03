@@ -125,9 +125,17 @@ describe('federated navigation', () => {
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       const source = row.cells[2].textContent.trim().toLowerCase();
-      expect(row.cells[1].querySelector('a').getAttribute('href')).toBe(
-        '/gene;' + source + '=shared',
+      const href = router.parseUrl(
+        row.cells[1].querySelector('a').getAttribute('href'),
       );
+      expect(href.root.children.primary.segments[0].parameters).toEqual({
+        [source]: 'shared',
+      });
+      expect(href.queryParams).toMatchObject({
+        sources: ['lis', 'glycine'],
+        algorithm: 'repeat',
+        neighbors: '10',
+      });
       row.cells[0].querySelector('input').click();
     }
     harness.detectChanges();

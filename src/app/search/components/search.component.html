@@ -107,7 +107,7 @@
                       '/gene',
                       geneSourceToRouterGeneMatrix(gene.name, gene.source),
                     ]"
-                    [queryParams]="{}"
+                    [queryParams]="geneLinkParams([gene.source])"
                     >{{ gene.name }}</a
                   >
                 </td>
@@ -140,7 +140,9 @@
                       '/gene',
                       geneSourceToRouterGeneMatrix(region.gene, region.source),
                     ]"
-                    [queryParams]="{ neighbors: region.neighbors }"
+                    [queryParams]="
+                      geneLinkParams([region.source], region.neighbors)
+                    "
                     >{{ region.gene }} ({{ region.neighbors }})</a
                   >
                 </td>

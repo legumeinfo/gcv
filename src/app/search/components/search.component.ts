@@ -1,3 +1,4 @@
+import { initialState as geneDefaults } from '@gcv/gene/store/reducers/params.reducer';
 import {
   comparisonSources,
   familyBaseLabel,
@@ -122,18 +123,18 @@ export class SearchComponent implements OnInit {
       reducer,
       {},
     );
-    const defaults = comparisonSources(Object.keys(geneMatrix));
-    const selected = defaults.filter((id) => this.model.sources.includes(id));
-    const queryParams = { sources: selected.length ? selected : '' };
-    // TODO: should this use and be validated by the query params form or have
-    // its own form?
-    if (!isNaN(this.model.neighbors)) {
-      const neighbors = parseInt(this.model.neighbors);
-      if (neighbors > 0) {
-        queryParams['neighbors'] = neighbors;
-      }
-    }
+    const queryParams = this.geneLinkParams(Object.keys(geneMatrix));
     this._router.navigate(['/gene', geneMatrix], { queryParams });
+  }
+
+  geneLinkParams(references: string[], regionNeighbors?: number) {
+    const sources = comparisonSources(references, this.model.sources);
+    const neighbors = regionNeighbors ?? Number(this.model.neighbors);
+    return {
+      ...geneDefaults,
+      sources: sources.length ? sources : '',
+      ...(Number.isInteger(neighbors) && neighbors > 0 ? { neighbors } : {}),
+    };
   }
 
   canSubmit(): boolean {
