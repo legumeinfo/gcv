@@ -4,7 +4,12 @@ server {
     root   /usr/share/nginx/html;
 
     # gcv app
+    js_import pageTitle from /etc/nginx/page-title.js;
+    js_set $gcv_short_title pageTitle.fromConfig;
+    set $gcv_config_file /usr/share/nginx/html/config/config.json;
+
     location / {
+        sub_filter 'Genome Context Viewer</title>' '$gcv_short_title</title>';
         alias   /usr/share/nginx/html/;
         index  index.html;
         sub_filter '<base href="/">' '<base href="${GCV_PATH}">';

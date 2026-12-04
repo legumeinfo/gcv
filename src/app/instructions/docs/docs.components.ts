@@ -30,8 +30,7 @@ export class DocsLinksComponent {
 @Component({
   selector: 'gcv-docs-index',
   standalone: false,
-  template: `<h1 class="display-5 fw-bold">Documentation</h1>
-    <gcv-docs-links></gcv-docs-links>`,
+  templateUrl: './generated/index.html',
 })
 export class DocsIndexComponent {}
 

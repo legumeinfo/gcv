@@ -4,6 +4,7 @@
     "url": "https://legumeinfo.org/",
     "img": "config/img/papillionoid.png",
     "name": "LIS - Legume Information System",
+    "shortTitle": "LIS Genome Context Viewer",
     "slogan": "Information about legume traits for crop improvement"
   },
   "communication": {

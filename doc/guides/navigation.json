@@ -14,7 +14,8 @@
         "id": "examples",
         "title": "Examples"
       }
-    ]
+    ],
+    "overview": "Follow a query gene and its neighbors across genomes. Learn how GCV finds and aligns tracks, how to read gene order and orientation, and how dot plots and chromosome-scale synteny blocks put a region in context. The examples show these views in Glycine, Arabidopsis, yeast, and other organisms."
   },
   {
     "slug": "developers",
@@ -51,7 +52,8 @@
         "id": "algorithms",
         "title": "Algorithms"
       }
-    ]
+    ],
+    "overview": "Load gene models and family assignments into Redis, run the data services, and configure the viewer to query one or more sources. The guide describes the service APIs, how applications can exchange messages with GCV, and the algorithms used for clustering, alignment, and synteny searches."
   },
   {
     "slug": "agents",
@@ -68,6 +70,7 @@
         "id": "tool-reference",
         "title": "Tool reference"
       }
-    ]
+    ],
+    "overview": "Connect a WebMCP-capable agent to an open GCV tab and ask it to find a gene, compare genomic neighborhoods, or prepare a figure. Follow an example comparison, then use the tool reference to see how the agent can check which sources contributed results and share the view it used."
   }
 ]

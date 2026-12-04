@@ -24,6 +24,7 @@ import { objectMergeDeep } from '@gcv/core/utils';
 
 const defaultConfig = {
   brand: {
+    shortTitle: 'Genome Context Viewer',
     hide: true,
   },
   communication: {},
@@ -126,8 +127,16 @@ export class AppConfigService extends AppConfig {
     if (!isBrand(brand)) {
       this._parseError('brand');
     }
-    const { favicon, url, img, name, slogan, hide } = brand;
-    return { favicon, url, img, name, slogan, hide } as Brand;
+    const { favicon, url, img, name, shortTitle, slogan, hide } = brand;
+    return {
+      favicon,
+      url,
+      img,
+      name,
+      shortTitle: shortTitle.trim() || defaultConfig.brand.shortTitle,
+      slogan,
+      hide,
+    };
   }
 
   private _parseCommunication(config: AppConfig): Communication {

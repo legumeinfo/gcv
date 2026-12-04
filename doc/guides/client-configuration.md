@@ -11,6 +11,8 @@ The json contains a list of data-store objects and conforms to the following sch
     "url": String,
     "img": String,  // URL to brand image
     "name": String,
+    "shortTitle": String,  // browser title for the viewer, e.g. "LIS Genome Context Viewer"
+                           // guide titles precede it; defaults to "Genome Context Viewer"
     "slogan": String,
     "hide": Boolean  // whether or not to hide the name and slogan until a mouseover (default=true)
   },

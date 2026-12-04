@@ -72,10 +72,37 @@ function renderGuide(guide) {
   return `<h1 class="display-5 fw-bold">${escape(guide.title)}</h1>\n${sections.join('\n')}`;
 }
 
+function renderIndex(angular = false) {
+  const sections = guides.map(({ slug, title, icon, overview, action }) => {
+    const link = angular ? `routerLink="/docs/${slug}"` : `href="docs/${slug}"`;
+    return `<section class="py-4 border-bottom">
+      <h2 class="h3 mt-0"><i class="fas ${icon} me-1" aria-hidden="true"></i> ${escape(title)}</h2>
+      <p>${escape(overview)}</p>
+      <a class="btn btn-outline-primary" ${link}>${escape(action)} &raquo;</a>
+    </section>`;
+  });
+  return (
+    '<h1 class="display-5 fw-bold">Documentation</h1>\n' + sections.join('\n')
+  );
+}
+
 // The production documents use the built app shell, so links work before
 // Angular bootstraps and the same URL still opens the full application.
 function writePages(output) {
-  const shell = readFileSync(join(output, 'index.html'), 'utf8');
+  const index = join(output, 'index.html');
+  // In the reusable Docker image nginx applies the mounted config to each HTML response.
+  const config = JSON.parse(
+    readFileSync(join(output, 'config/config.json'), 'utf8'),
+  );
+  const siteTitle = escape(
+    (!process.env.GCV_RUNTIME_TITLES && config.brand?.shortTitle?.trim()) ||
+      'Genome Context Viewer',
+  );
+  const shell = readFileSync(index, 'utf8').replace(
+    '<title>Genome Context Viewer</title>',
+    () => `<title>${siteTitle}</title>`,
+  );
+  writeFileSync(index, shell);
   const list = guides.map((guide) => {
     const href = 'docs/' + guide.slug;
     const items = guide.sections.map(
@@ -91,7 +118,7 @@ function writePages(output) {
     const html = shell
       .replace(
         /<title>.*?<\/title>/,
-        () => `<title>${title} - Genome Context Viewer</title>`,
+        () => `<title>${escape(title)} - ${siteTitle}</title>`,
       )
       .replace(
         /<gcv-root>[\s\S]*?<\/gcv-root>/,
@@ -100,7 +127,11 @@ function writePages(output) {
       );
     writeFileSync(join(directory, 'index.html'), html);
   }
-  page('docs', 'Documentation', '<h1>Documentation</h1>' + nav);
+  page(
+    'docs',
+    'Documentation',
+    `<div class="row"><aside class="col-lg-3">${nav}</aside><article class="col-lg-9 gcv-guide">${renderIndex()}</article></div>`,
+  );
   for (const guide of guides) {
     page(
       'docs/' + guide.slug,
@@ -111,6 +142,7 @@ function writePages(output) {
 }
 
 mkdirSync(templates, { recursive: true });
+writeFileSync(join(templates, 'index.html'), renderIndex(true));
 for (const guide of guides) {
   // Code examples are literal text, including braces and Angular control-flow characters.
   const html = renderGuide(guide)

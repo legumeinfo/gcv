@@ -24,7 +24,6 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'Genome Context Viewer',
     component: InstructionsComponent,
   },
   {
@@ -34,12 +33,12 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Documentation - Genome Context Viewer',
+        title: 'Documentation',
         component: DocsIndexComponent,
       },
       ...guides.map(({ slug, title }) => ({
         path: slug,
-        title: title + ' - Genome Context Viewer',
+        title,
         component: guideComponents[slug],
       })),
     ],

@@ -42,11 +42,15 @@ FROM base as build
 ARG ANGULAR_BUILD_OPTIONS=''
 
 # build the project
-RUN npm run build -- --configuration production $ANGULAR_BUILD_OPTIONS
+RUN GCV_RUNTIME_TITLES=1 npm run build -- --configuration production $ANGULAR_BUILD_OPTIONS
 
 
 # prod stage deploys the project with NGINX
 FROM nginx:1.28-alpine as prod
+
+# The base image includes the nginx JavaScript module.
+RUN sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf
+COPY nginx/page-title.js /etc/nginx/page-title.js
 
 # copy the nginx configuration template
 COPY nginx/templates/default.conf.template /etc/nginx/templates/

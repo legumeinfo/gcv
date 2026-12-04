@@ -11,6 +11,7 @@ export class Brand {
   url?: string;
   img?: string;
   name?: string;
+  shortTitle?: string;
   slogan?: string;
   hide?: boolean;
 }
@@ -23,6 +24,7 @@ export function isBrand(instance: any): instance is Brand {
     (brand.url === undefined || typeof brand.url === 'string') &&
     (brand.img === undefined || typeof brand.img === 'string') &&
     (brand.name === undefined || typeof brand.name === 'string') &&
+    (brand.shortTitle === undefined || typeof brand.shortTitle === 'string') &&
     (brand.slogan === undefined || typeof brand.slogan === 'string') &&
     (brand.hide === undefined || typeof brand.hide === 'boolean')
   );

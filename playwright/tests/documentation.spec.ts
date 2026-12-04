@@ -1,6 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { callTool, standInForWebMcp } from '../utils/webmcp';
 import type { ToolGuide } from '../../src/app/webmcp/guide';
+
+const test = base.extend<{ siteTitle: string }>({
+  siteTitle: async ({ request }, use) => {
+    const config = await (await request.get('./config/config.json')).json();
+    await use(config.brand?.shortTitle?.trim() || 'Genome Context Viewer');
+  },
+});
 
 const guides = [
   { path: 'users', action: /Start reading/, heading: 'User Guide' },
@@ -10,6 +17,7 @@ const guides = [
 
 test('the homepage and Help menu link to the local guides', async ({
   page,
+  siteTitle,
   baseURL,
 }) => {
   await page.goto('./');
@@ -28,11 +36,20 @@ test('the homepage and Help menu link to the local guides', async ({
   const help = page.getByRole('button', { name: 'Help', exact: true });
   await help.click();
   await page.getByRole('link', { name: 'Documentation', exact: true }).click();
+  const hub = page.getByRole('article');
+  const sections = hub.locator('section');
+  await expect(sections.locator('h2')).toHaveText(guides.map((g) => g.heading));
+  let bottom = 0;
+  for (const section of await sections.all()) {
+    const box = await section.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(bottom);
+    bottom = box.y + box.height;
+  }
   for (const guide of guides) {
     await expect(page).toHaveURL(new URL('./docs', baseURL).href);
-    await cards.getByRole('link', { name: guide.action }).click();
+    await hub.getByRole('link', { name: guide.action }).click();
     await expect(page).toHaveURL(new URL('./docs/' + guide.path, baseURL).href);
-    await expect(page).toHaveTitle(guide.heading + ' - Genome Context Viewer');
+    await expect(page).toHaveTitle(guide.heading + ' - ' + siteTitle);
     await page.reload();
     await expect(
       page.getByRole('heading', { level: 1, name: guide.heading }),
@@ -99,6 +116,7 @@ test('the agents guide opens at the top on mobile and lists the tools described 
 
 test('section links stay visible across guides and open the same passage on reload', async ({
   page,
+  siteTitle,
   baseURL,
 }) => {
   const navigation = page.getByRole('navigation', { name: 'Guides' });
@@ -119,7 +137,7 @@ test('section links stay visible across guides and open the same passage on relo
     .getByRole('link', { name: 'Client Configuration', exact: true })
     .click();
   await page.reload();
-  await expect(page).toHaveTitle('Developer Guide - Genome Context Viewer');
+  await expect(page).toHaveTitle('Developer Guide - ' + siteTitle);
   await expect(page.locator('h2#client-configuration')).toBeInViewport();
   await expect(page.locator('pre').first()).toContainText('{GENUS}');
   await page.goBack();
@@ -140,7 +158,35 @@ test('section links stay visible across guides and open the same passage on relo
     .getByLabel('Breadcrumb')
     .getByRole('link', { name: 'Home' })
     .click();
-  await expect(page).toHaveTitle('Genome Context Viewer');
+  await expect(page).toHaveTitle(siteTitle);
+});
+
+test('the configured short title follows navigation and older configs retain the default', async ({
+  page,
+}) => {
+  const customTitle = 'Botany & Genomics <GCV>';
+  let shortTitle: string | undefined = customTitle;
+  await page.route('**/config/config.json', async (route) => {
+    const response = await route.fetch();
+    const config = await response.json();
+    config.brand.shortTitle = shortTitle;
+    await route.fulfill({ response, json: config });
+  });
+  await page.goto('./docs/users');
+  await expect(page).toHaveTitle('User Guide - ' + customTitle);
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Home' })
+    .click();
+  await expect(page).toHaveTitle(customTitle);
+  const search = page.getByRole('main').getByRole('textbox');
+  await search.fill('Glyma.15G255600');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/search\?/);
+  await expect(page).toHaveTitle(customTitle);
+  shortTitle = undefined;
+  await page.goto('./docs/agents');
+  await expect(page).toHaveTitle('AI Agents - Genome Context Viewer');
 });
 
 test.describe('built HTML documentation', () => {
@@ -151,20 +197,22 @@ test.describe('built HTML documentation', () => {
   );
   test('guides, the tool catalog and example figures are readable without JavaScript', async ({
     page,
+    siteTitle,
   }) => {
     await page.goto('./');
     await page
       .getByRole('link', { name: 'Documentation', exact: true })
       .click();
-    await expect(page).toHaveTitle('Documentation - Genome Context Viewer');
+    await expect(page).toHaveTitle('Documentation - ' + siteTitle);
+    await expect(page.locator('article section h2')).toHaveText(
+      guides.map((g) => g.heading),
+    );
     for (const guide of guides) {
       await page
         .getByRole('navigation', { name: 'Guides' })
         .getByRole('link', { name: guide.heading, exact: true })
         .click();
-      await expect(page).toHaveTitle(
-        guide.heading + ' - Genome Context Viewer',
-      );
+      await expect(page).toHaveTitle(guide.heading + ' - ' + siteTitle);
       await expect(
         page.getByRole('heading', { level: 1, name: guide.heading }),
       ).toHaveCount(1);
