@@ -9,7 +9,7 @@ import guides from '../../../../doc/guides/navigation.json';
       <section class="col-lg-4 d-flex flex-column">
         <h2>
           <i class="fas {{ guide.icon }}" aria-hidden="true"></i>
-          {{ guide.heading }}
+          {{ guide.title }}
         </h2>
         <p class="flex-grow-1">{{ guide.description }}</p>
         <p>

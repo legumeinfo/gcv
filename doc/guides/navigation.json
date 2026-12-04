@@ -2,7 +2,6 @@
   {
     "slug": "users",
     "title": "User Guide",
-    "heading": "Read the Docs",
     "icon": "fa-book",
     "description": "Learn to read synteny tracks, explore gene families, and compare chromosome regions.",
     "action": "Start reading",
@@ -20,7 +19,6 @@
   {
     "slug": "developers",
     "title": "Developer Guide",
-    "heading": "Developer Zone",
     "icon": "fa-code",
     "description": "Set up GCV data services, configure the client, and connect other applications.",
     "action": "View details",
@@ -58,7 +56,6 @@
   {
     "slug": "agents",
     "title": "AI Agents",
-    "heading": "AI Agents",
     "icon": "fa-robot",
     "description": "Use a language model with GCV’s WebMCP tools to search genes, inspect alignments, and prepare figures.",
     "action": "Explore agent tools",
