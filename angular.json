@@ -24,7 +24,15 @@
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "assets": ["src/config", "src/assets"],
+            "assets": [
+              "src/config",
+              "src/assets",
+              {
+                "glob": "*.png",
+                "input": "doc/guides/img",
+                "output": "assets/guides"
+              }
+            ],
             "stylePreprocessorOptions": {
               "includePaths": ["./node_modules"]
             },

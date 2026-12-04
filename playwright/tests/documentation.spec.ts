@@ -3,9 +3,9 @@ import { callTool, standInForWebMcp } from '../utils/webmcp';
 import type { ToolGuide } from '../../src/app/webmcp/guide';
 
 const guides = [
-  { path: 'users', action: /Start reading/, heading: 'User guide' },
-  { path: 'developers', action: /View details/, heading: 'Developer guide' },
-  { path: 'agents', action: /Explore agent tools/, heading: 'AI agents' },
+  { path: 'users', action: /Start reading/, heading: 'User Guide' },
+  { path: 'developers', action: /View details/, heading: 'Developer Guide' },
+  { path: 'agents', action: /Explore agent tools/, heading: 'AI Agents' },
 ];
 
 test('the homepage and Help menu link to the local guides', async ({
@@ -32,6 +32,7 @@ test('the homepage and Help menu link to the local guides', async ({
     await expect(page).toHaveURL(new URL('./docs', baseURL).href);
     await cards.getByRole('link', { name: guide.action }).click();
     await expect(page).toHaveURL(new URL('./docs/' + guide.path, baseURL).href);
+    await expect(page).toHaveTitle(guide.heading + ' - Genome Context Viewer');
     await page.reload();
     await expect(
       page.getByRole('heading', { level: 1, name: guide.heading }),
@@ -80,7 +81,7 @@ test('the agents guide opens at the top on mobile and lists the tools described 
   await page.goto('./');
   await page.getByRole('link', { name: /Explore agent tools/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'AI agents', level: 1 }),
+    page.getByRole('heading', { name: 'AI Agents', level: 1 }),
   ).toBeInViewport();
   const { tools } = await callTool<{ tools: ToolGuide[] }>(
     page,
@@ -94,4 +95,87 @@ test('the agents guide opens at the top on mobile and lists the tools described 
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+test('section links stay visible across guides and open the same passage on reload', async ({
+  page,
+  baseURL,
+}) => {
+  const navigation = page.getByRole('navigation', { name: 'Guides' });
+  await page.goto('./docs');
+  await expect(
+    navigation.getByRole('link', { name: 'Algorithms', exact: true }),
+  ).toBeVisible();
+  await navigation.getByRole('link', { name: 'Examples', exact: true }).click();
+  await expect(page).toHaveURL(new URL('./docs/users#examples', baseURL).href);
+  await expect(page.locator('h2#examples')).toBeInViewport();
+  await expect(page.locator('article img')).toHaveCount(10);
+  const glycine = page.getByRole('img', { name: 'Glycine', exact: true });
+  await expect
+    .poll(() => glycine.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await navigation
+    .getByRole('link', { name: 'Client Configuration', exact: true })
+    .click();
+  await page.reload();
+  await expect(page).toHaveTitle('Developer Guide - Genome Context Viewer');
+  await expect(page.locator('h2#client-configuration')).toBeInViewport();
+  await expect(page.locator('pre').first()).toContainText('{GENUS}');
+  await page.goBack();
+  await expect(page).toHaveURL(new URL('./docs/users#examples', baseURL).href);
+  await expect(
+    navigation.getByRole('link', { name: 'Examples', exact: true }),
+  ).toHaveAttribute('aria-current', 'location');
+
+  await page
+    .locator('article')
+    .getByRole('link', { name: 'MCScanX', exact: true })
+    .click();
+  await expect(page).toHaveURL(
+    new URL('./docs/developers#algorithms', baseURL).href,
+  );
+  await expect(page.locator('h2#algorithms')).toBeInViewport();
+  await page
+    .getByLabel('Breadcrumb')
+    .getByRole('link', { name: 'Home' })
+    .click();
+  await expect(page).toHaveTitle('Genome Context Viewer');
+});
+
+test.describe('built HTML documentation', () => {
+  test.use({ javaScriptEnabled: false });
+  test.skip(
+    !process.env.GCV_FEDERATION_URL,
+    'Requires the production build with static documentation',
+  );
+  test('guides, the tool catalog and example figures are readable without JavaScript', async ({
+    page,
+  }) => {
+    await page.goto('./');
+    await page
+      .getByRole('link', { name: 'Documentation', exact: true })
+      .click();
+    await expect(page).toHaveTitle('Documentation - Genome Context Viewer');
+    for (const guide of guides) {
+      await page
+        .getByRole('navigation', { name: 'Guides' })
+        .getByRole('link', { name: guide.heading, exact: true })
+        .click();
+      await expect(page).toHaveTitle(
+        guide.heading + ' - Genome Context Viewer',
+      );
+      await expect(
+        page.getByRole('heading', { level: 1, name: guide.heading }),
+      ).toHaveCount(1);
+      await expect(page.locator('article')).not.toContainText(/adapted from/i);
+    }
+    await expect(page.locator('dt code').first()).toHaveText('describe_gcv');
+    await page.getByRole('link', { name: 'Examples', exact: true }).click();
+    await expect(page.locator('h2#examples')).toBeInViewport();
+    await expect(page.locator('img')).toHaveCount(10);
+    await expect(page.locator('article')).toContainText(
+      'order that they occur in the segment',
+    );
+  });
 });

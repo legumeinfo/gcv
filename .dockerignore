@@ -1,6 +1,8 @@
 .git
 dist
-doc
+doc/*
+!doc/guides
+src/app/instructions/docs/generated
 e2e
 node_modules
 .dockerignore

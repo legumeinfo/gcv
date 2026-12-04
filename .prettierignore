@@ -22,3 +22,8 @@ test-results/
 
 # WebMCP scenario runs
 evals/webmcp/results/
+
+# Compiled Markdown templates
+/src/app/instructions/docs/generated/
+# Preserve the imported Markdown formatting.
+doc/guides/*.md

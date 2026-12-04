@@ -45,3 +45,6 @@ Thumbs.db
 /playwright-report/
 /playwright/.cache/
 /test-results/
+
+# Compiled Markdown templates
+/src/app/instructions/docs/generated/

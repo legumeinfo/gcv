@@ -21,3 +21,30 @@ html,
 body {
   height: 100%;
 }
+
+.gcv-guide {
+  overflow-wrap: anywhere;
+
+  section > h2 {
+    margin-top: 2rem;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  pre {
+    padding: 1rem;
+    background: var(--bs-tertiary-bg);
+    border-radius: var(--bs-border-radius);
+  }
+}
+
+@media (min-width: 992px) {
+  .gcv-guide-nav {
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}

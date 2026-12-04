@@ -1,0 +1,76 @@
+[
+  {
+    "slug": "users",
+    "title": "User Guide",
+    "heading": "Read the Docs",
+    "icon": "fa-book",
+    "description": "Learn to read synteny tracks, explore gene families, and compare chromosome regions.",
+    "action": "Start reading",
+    "sections": [
+      {
+        "id": "user-help",
+        "title": "User Help"
+      },
+      {
+        "id": "examples",
+        "title": "Examples"
+      }
+    ]
+  },
+  {
+    "slug": "developers",
+    "title": "Developer Guide",
+    "heading": "Developer Zone",
+    "icon": "fa-code",
+    "description": "Set up GCV data services, configure the client, and connect other applications.",
+    "action": "View details",
+    "sections": [
+      {
+        "id": "client-configuration",
+        "title": "Client Configuration"
+      },
+      {
+        "id": "running-and-deploying-the-client",
+        "title": "Running and Deploying the Client"
+      },
+      {
+        "id": "loading-the-database",
+        "title": "Loading the Database"
+      },
+      {
+        "id": "running-and-deploying-the-server",
+        "title": "Running and Deploying the Server"
+      },
+      {
+        "id": "services-api",
+        "title": "Services API"
+      },
+      {
+        "id": "inter-application-communication",
+        "title": "Inter-Application Communication"
+      },
+      {
+        "id": "algorithms",
+        "title": "Algorithms"
+      }
+    ]
+  },
+  {
+    "slug": "agents",
+    "title": "AI Agents",
+    "heading": "AI Agents",
+    "icon": "fa-robot",
+    "description": "Use a language model with GCV’s WebMCP tools to search genes, inspect alignments, and prepare figures.",
+    "action": "Explore agent tools",
+    "sections": [
+      {
+        "id": "getting-started",
+        "title": "Getting started"
+      },
+      {
+        "id": "tool-reference",
+        "title": "Tool reference"
+      }
+    ]
+  }
+]

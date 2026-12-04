@@ -15,6 +15,8 @@ COPY package.json .
 COPY package-lock.json .
 COPY scripts/ ./scripts
 COPY dep/ ./dep
+COPY doc/guides/ ./doc/guides
+COPY src/app/webmcp/guide.ts ./src/app/webmcp/guide.ts
 
 # install npm build dependencies
 # enable legacy SSL support: https://medium.com/the-node-js-collection/node-js-17-is-here-8dba1e14e382#5f07
@@ -40,7 +42,7 @@ FROM base as build
 ARG ANGULAR_BUILD_OPTIONS=''
 
 # build the project
-RUN npx ng build --configuration production $ANGULAR_BUILD_OPTIONS
+RUN npm run build -- --configuration production $ANGULAR_BUILD_OPTIONS
 
 
 # prod stage deploys the project with NGINX

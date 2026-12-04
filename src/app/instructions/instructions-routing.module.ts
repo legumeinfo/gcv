@@ -12,20 +12,36 @@ import {
   AgentGuideComponent,
 } from './docs/docs.components';
 
+import guides from '../../../doc/guides/navigation.json';
+
+const guideComponents = {
+  users: UserGuideComponent,
+  developers: DeveloperGuideComponent,
+  agents: AgentGuideComponent,
+};
+
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    title: 'Genome Context Viewer',
     component: InstructionsComponent,
   },
-  { path: 'docs', pathMatch: 'full', component: DocsIndexComponent },
   {
     path: 'docs',
     component: GuideLayoutComponent,
     children: [
-      { path: 'users', component: UserGuideComponent },
-      { path: 'developers', component: DeveloperGuideComponent },
-      { path: 'agents', component: AgentGuideComponent },
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Documentation - Genome Context Viewer',
+        component: DocsIndexComponent,
+      },
+      ...guides.map(({ slug, title }) => ({
+        path: slug,
+        title: title + ' - Genome Context Viewer',
+        component: guideComponents[slug],
+      })),
     ],
   },
 ];

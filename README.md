@@ -155,7 +155,7 @@ npm install --save-dev
 For local development and testing, the client can be run via a dev server as follows:
 
 ```console
-ng serve
+npm start
 ```
 
 The client can then be reached at [http://localhost:4200/](http://localhost:4200/).
@@ -166,10 +166,12 @@ When running the dev server, the app will automatically reload if you change any
 To host the client as part of a website, it must first be built:
 
 ```console
-ng build
+npm run build
 ```
 
-The build artifacts will be stored in the `dist/browser/` directory.
+The build artifacts will be stored in the `dist/browser/` directory, including HTML entry pages for the documentation routes.
+
+The public guides are authored in `doc/guides/`. The user and developer pages and example figures were imported from revision `c4e7346dc30609bd7b4b4a3d6405952ac3696c3a` of the GCV wiki. Edit the Markdown here and use `navigation.json` to add or order sections. Section IDs are shared-link fragments. The tool reference comes from `src/app/webmcp/guide.ts`. During a running development session, run `npm run docs:build` after editing the guide sources.
 
 You can verify the build by running it locally via the [angular-http-server](https://www.npmjs.com/package/angular-http-server).
 See the Angular docs for a discussion on production deployment options: [https://angular.io/guide/deployment](https://angular.io/guide/deployment).

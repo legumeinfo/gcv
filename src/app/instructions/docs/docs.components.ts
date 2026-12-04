@@ -1,42 +1,11 @@
-import { Component, inject } from '@angular/core';
-import { AppConfig } from '@gcv/core/models';
-import { TOOL_GUIDE } from '@gcv/webmcp/guide';
-
-const guides = [
-  {
-    path: '/docs/users',
-    name: 'User guide',
-    heading: 'Read the Docs',
-    icon: 'fa-book',
-    description:
-      'Learn to read synteny tracks, explore gene families, and compare chromosome regions.',
-    action: 'Start reading',
-  },
-  {
-    path: '/docs/developers',
-    name: 'Developer guide',
-    heading: 'Developer Zone',
-    icon: 'fa-code',
-    description:
-      'Set up GCV data services, configure the client, and connect other applications.',
-    action: 'View details',
-  },
-  {
-    path: '/docs/agents',
-    name: 'AI agents',
-    heading: 'AI Agents',
-    icon: 'fa-robot',
-    description:
-      'Use a language model with GCV’s WebMCP tools to search genes, inspect alignments, and prepare figures.',
-    action: 'Explore agent tools',
-  },
-];
+import { Component } from '@angular/core';
+import guides from '../../../../doc/guides/navigation.json';
 
 @Component({
   selector: 'gcv-docs-links',
   standalone: false,
   template: ` <div class="row g-4 pt-4 text-center">
-    @for (guide of guides; track guide.path) {
+    @for (guide of guides; track guide.slug) {
       <section class="col-lg-4 d-flex flex-column">
         <h2>
           <i class="fas {{ guide.icon }}" aria-hidden="true"></i>
@@ -44,7 +13,9 @@ const guides = [
         </h2>
         <p class="flex-grow-1">{{ guide.description }}</p>
         <p>
-          <a class="btn btn-outline-primary" [routerLink]="guide.path"
+          <a
+            class="btn btn-outline-primary"
+            [routerLink]="['/docs', guide.slug]"
             >{{ guide.action }} &raquo;</a
           >
         </p>
@@ -59,18 +30,8 @@ export class DocsLinksComponent {
 @Component({
   selector: 'gcv-docs-index',
   standalone: false,
-  template: ` <main class="container py-5">
-    <nav aria-label="Breadcrumb">
-      <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a routerLink="/">Home</a></li>
-        <li class="breadcrumb-item active" aria-current="page">
-          Documentation
-        </li>
-      </ol>
-    </nav>
-    <h1 class="display-5 fw-bold">Documentation</h1>
-    <gcv-docs-links></gcv-docs-links>
-  </main>`,
+  template: `<h1 class="display-5 fw-bold">Documentation</h1>
+    <gcv-docs-links></gcv-docs-links>`,
 })
 export class DocsIndexComponent {}
 
@@ -86,51 +47,64 @@ export class DocsIndexComponent {}
     </nav>
     <div class="row g-4 g-lg-5">
       <nav class="col-lg-3" aria-label="Guides">
-        <div class="list-group">
-          @for (guide of guides; track guide.path) {
+        <div class="list-group sticky-lg-top gcv-guide-nav">
+          @for (guide of guides; track guide.slug) {
             <a
               class="list-group-item list-group-item-action"
-              [routerLink]="guide.path"
+              [routerLink]="['/docs', guide.slug]"
               routerLinkActive="active"
               ariaCurrentWhenActive="page"
             >
               <i class="fas {{ guide.icon }} me-2" aria-hidden="true"></i
-              >{{ guide.name }}
+              >{{ guide.title }}
             </a>
+            @for (section of guide.sections; track section.id) {
+              <a
+                class="list-group-item list-group-item-action ps-4 py-1 small"
+                [routerLink]="['/docs', guide.slug]"
+                [fragment]="section.id"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="sectionMatch"
+                ariaCurrentWhenActive="location"
+                >{{ section.title }}</a
+              >
+            }
           }
         </div>
       </nav>
-      <article class="col-lg-9 col-xl-8">
+      <article class="col-lg-9 col-xl-8 gcv-guide">
         <router-outlet></router-outlet>
       </article>
     </div>
   </main>`,
 })
 export class GuideLayoutComponent {
+  readonly sectionMatch = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'exact',
+  } as const;
   readonly guides = guides;
 }
 
 @Component({
   selector: 'gcv-user-guide',
   standalone: false,
-  templateUrl: './users.component.html',
+  templateUrl: './generated/users.html',
 })
-export class UserGuideComponent {
-  readonly dashboard = inject(AppConfig).dashboard;
-}
+export class UserGuideComponent {}
 
 @Component({
   selector: 'gcv-developer-guide',
   standalone: false,
-  templateUrl: './developers.component.html',
+  templateUrl: './generated/developers.html',
 })
 export class DeveloperGuideComponent {}
 
 @Component({
   selector: 'gcv-agent-guide',
   standalone: false,
-  templateUrl: './agents.component.html',
+  templateUrl: './generated/agents.html',
 })
-export class AgentGuideComponent {
-  readonly groups = TOOL_GUIDE;
-}
+export class AgentGuideComponent {}

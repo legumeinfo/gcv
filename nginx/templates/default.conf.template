@@ -9,6 +9,7 @@ server {
         index  index.html;
         sub_filter '<base href="/">' '<base href="${GCV_PATH}">';
         sub_filter_once on;
+        rewrite ^${GCV_PATH}(docs(?:/[a-z0-9-]+)?)/?$ /$1/index.html last;
         rewrite ^${GCV_PATH}(config\/config.json)$ /$1 last;
         rewrite ^${GCV_PATH}(.*\.(js|css|png|gif|svg|ttf|eot|woff|woff2))$ /$1 last;
         try_files $uri $uri/ /index.html;

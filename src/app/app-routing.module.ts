@@ -13,11 +13,13 @@ const routes: Routes = [
   },
   {
     path: 'gene',
+    title: 'Genome Context Viewer',
     loadChildren: () =>
       import('@gcv/gene/gene.module').then((m) => m.GeneModule),
   },
   {
     path: 'search',
+    title: 'Genome Context Viewer',
     loadChildren: () =>
       import('@gcv/search/search.module').then((m) => m.SearchModule),
   },
