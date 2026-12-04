@@ -36,11 +36,15 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit() {
-    // remove hash from URLs before the app router can redirect them
+    // Legacy hash routes contain a path; the homepage also has section anchors.
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
-        if (!!event.url && event.url.match(/^\/#/)) {
-          this.router.navigate([event.url.replace('/#', '')]);
+        if (
+          /^\/#(?:\/|(?:basic|multi|gene|search|instructions)(?:[;/?]|$))/.test(
+            event.url,
+          )
+        ) {
+          this.router.navigateByUrl(event.url.slice(2), { replaceUrl: true });
         }
       }
     });
@@ -51,7 +55,7 @@ export class AppComponent implements OnInit {
   private navigate(url): void {
     this.zone.run(() => {
       const tree = this.router.parseUrl(url);
-      const path = tree.root.children[PRIMARY_OUTLET].toString();
+      const path = tree.root.children[PRIMARY_OUTLET]?.toString() ?? '/';
       const queryParams = tree.queryParams;
       this._store.dispatch(
         routerActions.go({

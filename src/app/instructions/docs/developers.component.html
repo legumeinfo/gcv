@@ -1,0 +1,120 @@
+<h1 class="display-5 fw-bold">Developer guide</h1>
+<p class="lead">
+  The Angular client draws the comparisons. Each configured data source supplies
+  gene records, chromosome annotations, and synteny search results through web
+  services.
+</p>
+
+<h2 class="mt-4">Run the client</h2>
+<p>
+  For local development, use the Node and npm versions specified in the
+  repository’s <code>package.json</code>. From the GCV checkout, install the
+  dependencies and start the development server.
+</p>
+<pre class="bg-light border rounded p-3"><code>npm ci
+npm start</code></pre>
+<p>
+  Open the address printed by the server. To produce a static build, run
+  <code>npm run build</code>. When serving the client from a web server, forward
+  application routes such as <code>/gene</code> and <code>/docs/users</code> to
+  <code>index.html</code> so that shared links open directly. The client can
+  also run in Docker. See the
+  <a href="https://github.com/legumeinfo/gcv#running-gcv"
+    >client build instructions</a
+  >.
+</p>
+
+<h2 class="mt-5">Configure the viewer</h2>
+<p>
+  Edit <code>src/config/config.json</code> during development. A hosted client
+  reads <code>config/config.json</code> at startup. Use <code>brand</code> for
+  the site name and logo, <code>dashboard</code> for screenshots and examples,
+  and <code>miscellaneous.searchHelpText</code> for the hint below the search
+  field.
+</p>
+<p>
+  Add an entry to <code>servers</code> for each source. Give it a stable
+  <code>id</code> for shared URLs, a display <code>name</code>, and a
+  <code>familyBase</code> that identifies its gene-family assignment set. Two
+  sources hosting the same species may use different family bases. Configure
+  each service with its request type and URL. Gene, region, and family-tree
+  links can point to the provider’s annotation pages. See the
+  <a href="https://github.com/legumeinfo/gcv/blob/main/src/config/config.json"
+    >example configuration</a
+  >.
+</p>
+
+<h2 class="mt-5">Load data and run the services</h2>
+<p>
+  The services use a Redis database with the GCV schema. The Redis loader
+  accepts Chado data or gene models in GFF with gene-family assignments in GFA.
+  Use the matching assembly and annotation release for each input. An existing
+  compatible Redis snapshot can also supply a dataset. See the
+  <a href="https://github.com/legumeinfo/microservices/tree/main/redis_loader"
+    >Redis loader and input formats</a
+  >.
+</p>
+<p>
+  Docker Compose runs the client and the required services together. In a
+  federated deployment, point each source at its own API prefix and keep its
+  Redis data directory separate. Check a known gene and its expected family
+  through each endpoint before offering the source for comparisons. See the
+  <a href="https://github.com/legumeinfo/gcv-docker-compose"
+    >Compose deployment guide</a
+  >.
+</p>
+
+<h2 class="mt-5">Service APIs</h2>
+<p>
+  Search returns gene and region identifiers. Gene and chromosome services
+  resolve the records and their ordered annotations. The micro-synteny and block
+  services find similar neighborhoods and chromosome-scale matches. Each service
+  defines its own API. GCV supports HTTP requests and gRPC-Web, with client
+  stubs generated from the services’ protocol buffers. See the
+  <a href="https://github.com/legumeinfo/microservices"
+    >service implementations</a
+  >
+  and the
+  <a
+    href="https://github.com/legumeinfo/gcv/tree/main/dep/legumeinfo-microservices"
+    >client stub package</a
+  >.
+</p>
+
+<h2 class="mt-5">Connect another application</h2>
+<p>
+  GCV uses the browser’s <code>BroadcastChannel</code> API for coordinated
+  highlighting between applications on the same origin. Configure a channel
+  under <code>communication</code> and connect each application to the same
+  channel name. Send a <code>select</code> message when a feature is highlighted
+  and a <code>deselect</code> message with the same targets when the highlight
+  ends. Targets can identify genes, a family, an organism, a chromosome, an
+  interval, or a synteny block. See the
+  <a
+    href="https://github.com/legumeinfo/gcv/wiki/Inter-Application-Communication"
+    >message examples</a
+  >.
+</p>
+<p>
+  For an agent operating the open GCV tab, use the
+  <a routerLink="/docs/agents">WebMCP tool reference</a>.
+</p>
+
+<h2 class="mt-5">Algorithms and examples</h2>
+<p>
+  Query neighborhoods are clustered by hierarchical clustering with Levenshtein
+  distance. A profile hidden Markov model aligns multiple query tracks. Repeat
+  or Smith–Waterman aligns the results to the cluster consensus. At chromosome
+  scale, GCV uses MCScanX-style chaining of gene-family matches to identify
+  synteny blocks. The <a routerLink="/docs/users">user guide</a> explains how
+  the controls affect these visualizations.
+</p>
+<p class="small text-muted mt-4">
+  Adapted from the
+  <a href="https://github.com/legumeinfo/gcv/wiki">GCV wiki</a>, including its
+  <a href="https://github.com/legumeinfo/gcv/wiki/Algorithms"
+    >algorithm inventory</a
+  >
+  and
+  <a href="https://github.com/legumeinfo/gcv/wiki/Examples">example gallery</a>.
+</p>

@@ -1,0 +1,72 @@
+<h1 class="display-5 fw-bold">AI agents</h1>
+<p class="lead">
+  GCV exposes its search, analysis, and figure tools through WebMCP, the Web
+  Model Context Protocol. A language model connected to a compatible browser
+  agent can use the same open view you see.
+</p>
+
+<h2 class="mt-4">Start a session</h2>
+<ol>
+  <li class="mb-2">
+    Open this GCV installation in a browser with WebMCP support. Give your agent
+    access to that tab through a client that can discover and invoke the page’s
+    WebMCP tools.
+  </li>
+  <li class="mb-2">
+    Ask the agent to call <code>describe_gcv</code>. It returns the sources and
+    default parameters for this installation, along with the available tools and
+    analysis recipes.
+  </li>
+  <li>
+    Ask a question about a gene or region. The agent can resolve it with
+    <code>search_genes_and_regions</code> and open its neighborhood with
+    <code>show_gene_contexts</code>. Analysis and display tools operate on the
+    open gene view. You can also start from a shared GCV gene-view URL.
+  </li>
+</ol>
+<p>
+  If the agent cannot discover <code>describe_gcv</code>, check that the agent
+  is connected to the GCV tab and that its browser integration exposes WebMCP.
+  The repository’s
+  <a href="https://github.com/legumeinfo/gcv/tree/figures/evals/webmcp"
+    >browser evaluation setup</a
+  >
+  uses Chrome with <code>--enable-features=WebMCP,WebMCPTesting</code> and the
+  Claude CLI to run example sessions.
+</p>
+
+<h2 class="mt-5">Try a comparison</h2>
+<blockquote class="border-start border-primary border-3 ps-3 my-3">
+  Find Glyma.15G255600. Tell me which sources returned it, open its LIS
+  neighborhood if available, and show me one region with conserved gene order.
+  Highlight the matching genes and share the resulting URL.
+</blockquote>
+<p>
+  Ask the agent to check <code>get_view_status</code> before interpreting
+  results. A failed search or an incompatible family base leaves that source
+  untested. If two sources return one annotated locus, ask which records support
+  the comparison before counting copies. For a weak match, compare a wider
+  neighborhood first and inspect how many distinct families support the
+  alignment.
+</p>
+<p>
+  For a figure, ask the agent to identify the cluster, make the figure, and read
+  its manifest to confirm the tracks, labels, and family colors. It can then
+  save an SVG or PNG and return the shareable view URL.
+</p>
+
+<h2 class="mt-5">Tool reference</h2>
+@for (group of groups; track group.group) {
+  <section class="mt-4">
+    <h3 class="h4 text-capitalize">{{ group.group }}</h3>
+    <p>{{ group.about }}</p>
+    <dl>
+      @for (tool of group.tools; track tool.name) {
+        <dt>
+          <code class="text-break">{{ tool.name }}</code>
+        </dt>
+        <dd class="mb-3">{{ tool.use }}</dd>
+      }
+    </dl>
+  </section>
+}

@@ -1,22 +1,15 @@
 // Angular
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { inject, NgModule } from '@angular/core';
+import { Router, RouterModule, Routes } from '@angular/router';
 // app
 import { LegacyMultiRouteGuard, LegacySearchRouteGuard } from '@gcv/guards';
 
 const routes: Routes = [
   {
-    path: '',
-    pathMatch: 'full',
-    redirectTo: '/instructions',
-  },
-  // modules
-  {
     path: 'instructions',
-    loadChildren: () =>
-      import('@gcv/instructions/instructions.module').then(
-        (m) => m.InstructionsModule,
-      ),
+    pathMatch: 'full',
+    redirectTo: ({ queryParams, fragment }) =>
+      inject(Router).createUrlTree(['/'], { queryParams, fragment }),
   },
   {
     path: 'gene',
@@ -49,10 +42,23 @@ const routes: Routes = [
     path: 'multi/:genes',
     children: [],
   },
+  // Home and documentation share the dashboard's presentation components.
+  {
+    path: '',
+    loadChildren: () =>
+      import('@gcv/instructions/instructions.module').then(
+        (m) => m.InstructionsModule,
+      ),
+  },
 ];
 
 @NgModule({
-  imports: [RouterModule.forRoot(routes)],
+  imports: [
+    RouterModule.forRoot(routes, {
+      scrollPositionRestoration: 'enabled',
+      anchorScrolling: 'enabled',
+    }),
+  ],
   exports: [RouterModule],
 })
 export class AppRoutingModule {}
