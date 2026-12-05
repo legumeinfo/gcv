@@ -11,9 +11,9 @@ test.skip(
 
 const gm13 = 'glyma.Wm82.gnm2.ann1.Glyma.13G228200';
 const gm15 = 'glyma.Wm82.gnm2.ann1.Glyma.15G084300';
-const glycine = 'local-glycine',
-  lis = 'local-lis',
-  fam3 = 'local-lis-fam3';
+const glycine = 'glycine',
+  lis = 'lis',
+  fam3 = 'lis-fam3';
 
 test.beforeEach(async ({ page }) => {
   await standInForWebMcp(page);
@@ -29,6 +29,34 @@ async function openView(page: Page, query: string, sources: string[]) {
 type Report = {
   clusters: (ClusterAlignment & { omittedResultTracks: number })[];
 };
+
+test('search result links preserve the dataset and its compatible comparison sources', async ({
+  page,
+}) => {
+  await page.goto(`./search?q=${gm13}`);
+  const config = await page.request.get('./config/config.json');
+  const { servers } = await config.json();
+  for (const [label, id, familyBase] of [
+    ['Glycine', glycine, 'legfed_v1_0'],
+    ['LIS', lis, 'legfed_v1_0'],
+    ['LIS fam3', fam3, 'Legume.fam3'],
+  ] as const) {
+    const row = page.getByRole('row').filter({
+      has: page.getByRole('cell', { name: label, exact: true }),
+    });
+    const link = row.getByRole('link', { name: gm13, exact: true });
+    await expect(link).toBeVisible();
+    const target = new URL(await link.getAttribute('href'), page.url());
+    expect(target.pathname).toBe(`/gene;${id}=${gm13}`);
+    const compatible = servers
+      .filter((s) => s.search && s.familyBase === familyBase)
+      .map((s) => s.id);
+    expect(compatible).toContain(id);
+    expect(target.searchParams.getAll('sources').sort()).toEqual(
+      compatible.sort(),
+    );
+  }
+});
 
 test('adding the LIS copy preserves consensus, result loci, scores and per-gene alignments', async ({
   page,
@@ -130,7 +158,7 @@ test('an interrupted compatible search stays failed beside a successful search',
   page,
 }) => {
   let interrupted = 0;
-  await page.route('**/api/local-lis/micro-synteny-search/**', (route) => {
+  await page.route('**/api/lis/micro-synteny-search/**', (route) => {
     interrupted++;
     return route.abort();
   });
@@ -157,7 +185,7 @@ test('an alignment requested during gene loading agrees with the final strand-aw
   const firstBatch = new Promise<void>((resolve) => {
     loadingGenes = resolve;
   });
-  await page.route('**/api/local-glycine/genes', async (route) => {
+  await page.route('**/api/glycine/genes', async (route) => {
     const { genes } = route.request().postDataJSON();
     if (genes.some((g: string) => g !== query)) {
       loadingGenes();
@@ -166,8 +194,7 @@ test('an alignment requested during gene loading agrees with the final strand-aw
     await route.continue();
   });
   const searchResponse = page.waitForResponse(
-    (r) =>
-      r.url().includes('/api/local-glycine/micro-synteny-search/') && r.ok(),
+    (r) => r.url().includes('/api/glycine/micro-synteny-search/') && r.ok(),
   );
   const read = () =>
     callTool<Report>(page, 'get_microsynteny_alignment', {

@@ -30,8 +30,8 @@ The dangerous regressions here aren't crashes — they're a clean render of inac
 
 ## Federated portal
 
-The federation suite runs against a deployed local portal with the `local-glycine`,
-`local-lis` and `local-lis-fam3` datasets. From the GCV checkout, run:
+The federation suite runs against a deployed local portal with the `glycine`,
+`lis` and `lis-fam3` datasets. From the GCV checkout, run:
 
 ```bash
 GCV_FEDERATION_URL=http://localhost:18080 npm run test:e2e -- federation.spec.ts
