@@ -161,6 +161,37 @@ test('section links stay visible across guides and open the same passage on relo
   await expect(page).toHaveTitle(siteTitle);
 });
 
+test('section links jump to their passage without animating', async ({
+  page,
+}) => {
+  await page.goto('./docs/users');
+  const heading = page.locator('h2#examples');
+  await expect(heading).not.toBeInViewport();
+  // Each frame's scroll position until the heading comes into view: an
+  // animated scroll passes through positions between the start and the end.
+  type Recording = Window & { scrollPositions?: Promise<number[]> };
+  await heading.evaluate((element) => {
+    (window as Recording).scrollPositions = new Promise((resolve) => {
+      const positions: number[] = [];
+      const frame = () => {
+        positions.push(Math.round(window.scrollY));
+        const { top } = element.getBoundingClientRect();
+        if (top > -1 && top < window.innerHeight) resolve(positions);
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  });
+  await page
+    .getByRole('navigation', { name: 'Guides' })
+    .getByRole('link', { name: 'Examples', exact: true })
+    .click();
+  const positions = await page.evaluate(
+    () => (window as Recording).scrollPositions,
+  );
+  expect(new Set(positions).size).toBe(2);
+});
+
 test('the configured short title follows navigation and older configs retain the default', async ({
   page,
 }) => {

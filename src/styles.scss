@@ -1,5 +1,8 @@
-// twitter bootstrap
-@use 'bootstrap/scss/bootstrap';
+// twitter bootstrap; the router's anchor and top-of-page scrolls jump rather
+// than animate
+@use 'bootstrap/scss/bootstrap' with (
+  $enable-smooth-scroll: false
+);
 // font awesome
 @use '@fortawesome/fontawesome-free/scss/fontawesome';
 @use '@fortawesome/fontawesome-free/scss/brands';
